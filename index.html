@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru" data-world="04">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"><title>SKAZKA Workspace — Тысяча осеней</title><link rel="stylesheet" href="./style.css"></head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="menu-toggle" viewBox="0 0 32 32"><path d="M5 8h22M5 16h22M5 24h22"/></symbol>
+<symbol id="home" viewBox="0 0 32 32"><path d="M3 15 16 3 29 15M7 12v17h7V19h5v10h6V12"/></symbol>
+<symbol id="layers" viewBox="0 0 32 32"><path d="m2 10 14-7 14 7-14 8zM2 16l14 8 14-8M2 22l14 8 14-8"/></symbol>
+<symbol id="chart" viewBox="0 0 32 32"><path d="M4 28h24M7 25V17m7 8V12m7 13V7m6 18V3"/></symbol>
+<symbol id="cap" viewBox="0 0 32 32"><path d="m1 11 15-8 15 8-15 8zM7 15v9q9 7 18 0v-9M30 12v11"/></symbol>
+<symbol id="book" viewBox="0 0 32 32"><path d="M16 7Q9 1 2 5v23q7-4 14 2 7-6 14-2V5Q23 1 16 7v23"/></symbol>
+<symbol id="lotus" viewBox="0 0 32 32"><path d="M16 29C4 27 1 20 2 13q6 0 11 10C7 12 11 6 16 2q10 10 3 21 5-10 11-10c1 7-2 14-14 16Z M7 13 8 6q6 2 8 7m9 0-1-7q-6 2-8 7"/></symbol>
+<symbol id="file" viewBox="0 0 32 32"><path d="M6 2h13l8 8v20H6zM19 2v9h8M11 16h10m-10 6h10"/></symbol>
+<symbol id="mail" viewBox="0 0 32 32"><rect x="2" y="5" width="28" height="22" rx="1"/><path d="m3 7 13 11L29 7"/></symbol>
+<symbol id="archive" viewBox="0 0 32 32"><path d="M3 3h26v6H3zM5 9v20h22V9M13 15h6"/></symbol>
+<symbol id="person" viewBox="0 0 32 32"><circle cx="16" cy="8" r="6"/><path d="M3 30c0-15 26-15 26 0"/></symbol>
+<symbol id="folder" viewBox="0 0 32 32"><path d="M2 5h11l4 4h13v20H2z"/></symbol>
+<symbol id="plus" viewBox="0 0 32 32"><path d="M16 2v28M2 16h28"/></symbol>
+<symbol id="bookmark" viewBox="0 0 32 32"><path d="M6 3h20v27l-10-7-10 7z"/></symbol>
+<symbol id="calendar" viewBox="0 0 32 32"><rect x="2" y="5" width="28" height="24" rx="2"/><path d="M2 13h28M9 2v7M23 2v7M11 19h1m8 0h1m-10 5h1"/></symbol>
+<symbol id="search" viewBox="0 0 32 32"><circle cx="13" cy="13" r="10"/><path d="m21 21 9 9"/></symbol>
+<symbol id="bell" viewBox="0 0 32 32"><path d="M7 23h18l-3-4V11a6 6 0 0 0-12 0v8zM13 27q3 5 6 0M16 2v3"/></symbol>
+<symbol id="help" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="M12 11q0-5 5-5t4 6q-1 2-5 5v2m0 4h.1"/></symbol>
+<symbol id="settings" viewBox="0 0 32 32"><path d="m13 2 6 0 1 4 3 1 4-2 4 5-3 3v4l3 3-4 5-4-2-3 1-1 5h-6l-1-5-3-1-4 2-4-5 3-3v-4l-3-3 4-5 4 2 3-1z"/><circle cx="16" cy="16" r="5"/></symbol>
+<symbol id="target" viewBox="0 0 32 32"><path d="M28 17a14 14 0 1 1-13-15M22 18a8 8 0 1 1-8-10M16 16l12-12M23 4l1 5 5 1 2-7-7 1"/><circle cx="16" cy="16" r="2"/></symbol>
+<symbol id="clock" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14"/><path d="M16 6v11l9 4"/></symbol>
+<symbol id="arrow" viewBox="0 0 32 32"><path d="M4 16h23m-9-9 9 9-9 9"/></symbol>
+<symbol id="bamboo" viewBox="0 0 48 48"><path d="M12 39Q27 29 37 8M7 21l27-9M19 35l-1-19M33 15l4 12M14 22l-5 11M24 25l13 10"/><path d="M31 13q-9-8-22-6 12 8 22 6m-12 8q-8-3-16 5 11 0 16-5m0 9q-7 4-9 14 9-6 9-14m12-11q8 0 12 8-9-1-12-8m-5 12q10 2 13 11-9-2-13-11" fill="currentColor" stroke="none"/></symbol>
+</defs></svg>
+<div class="workspace">
+<button class="menu-shade" type="button" aria-label="Закрыть меню" hidden tabindex="-1"></button>
+<aside class="sidebar" id="sidebar" aria-label="Главное меню">
+  <button class="mobile-close" type="button" aria-label="Закрыть меню">×</button>
+  <div class="sidebar-landscape" aria-hidden="true"></div><div class="bamboo" aria-hidden="true"></div><div class="sidebar-frame" aria-hidden="true"></div>
+  <button class="brand" data-section="home" aria-label="SKAZKA Workspace — главная"><img src="data:image/webp;base64,UklGRqAEAABXRUJQVlA4TJQEAAAvSsANEDenoG0jJ/zRHaX70cFgwGdVIYAAKGjUtm3DwGsKkzOAWVAGAk8M5GI+gmLBimnUih74oRCUGsWZT11ymWLsBxq9FoKgdtvaIUm6bdu2bZenbdu2bdu2bdtmsW2cP/JGvBGRo68R/Z8A/fPm69WpcUyHwYP79+zcrlPnHv2G9u/Tu3NYufw5suUpUO2vLj16RIf3Hzd0cNdObTq1adema9/hUQH84BzAl6S4pG/4/DgWjwHQWemSy3OaopVq165eKmeatHJPkSK5zBFB/BqpEG8cBENDrXMQ33qEWrMg3nb9B/nQJ9Rigvg6ONQigvg5OtQivbSwim0XErn8W4TVzYqhcJY8FjEesLtTPrgCp4Dabo3tdtklS6oZVFqcN7k0s6qGXaoPtYPq6kI6p6ZWbHlplZ7IoJa7fJFzY5vbaI9VKmKC+u709lYpp4YWUUh/rNLRKqB2OP8Bp/oWrFcWrFLRLphMuH77yUaHSqhOOWMnknYw3SI1o4LB3INzWaMYJ6CvJJZIEliIgYGcNdYKfsFXMLJyS6vIpdvI4bpFWtoE0QdTwvW1pDpIiqUcyZ36WCSneQAZMBsrlRuzpYUflEyCQ3JqbpGaVgGAerBHUuZhLkiNZc5CLjEW6Wjjw3lKGveQVF2Obh/kmt2toUVm2nqrA3STTrNb7nnh8huDcBd3Ii2y0NrTY8xDh0CWSTBY36DTF4ziVjEWWb3dxXEbFLIYC+yTQKKEBGVsmlpkoYmHpZgH+n+hhSwBpkoZqaJ6X3UMsGlikY0ou+6Y0hv6y/IS8EmSMj5LKxwvWsRYZCDMajympLEzZDmJGp1glCSVYWKiA73coizS0thmPuYwedyKNAR2GerCzzMOuMVYiB4WizAT5PEO0mBGp5bzVSYJvsEzl8ZWfdwOsWgsII+tr0sVqSpL4iXgKwOdmlnxLTadkYSUHORny6yybYWUCVadZo0Pp2UWZp6k7VcVgvsfSl25cBHeGu0t2hEm3bupnsUkVckk24nw2B/RUjrFjINwW6KD2zBolxKKyXsVHhesAfEV/FCspO+HlGUbucQQl1IdGwHT5T0zVJKkgUAzHxQuCUm72Eofp7zUr8wmea8Kb+VaGS77YNadIWnOPDo7NICGbenoqQnsSy3bBzDCF8drrSlmzH+UV8rAYA+teRwmr1MALkb5M4gxMttLUgqGWo37dja/rKOiMkmqj1nOF5UJc3BmlE2ze+XkWNih1NG3mFsTnxVVEfm8obRfjmF7PvDJwczScT1AEfl+Y5DVGKssZ4FXs6vJY+6H8KK2MTO/tyMbrEa7FOu6GphcSr5mXfCE35tTSXsOlfFSt7LVCCPrDb6dXjchv4IsOH5bPanN9/cz7ex/TZG07vO+MIXsgKvv7oyp4E9cJ4V+5laT5jarlcUH2Pz2R+zj2I+/cPzz5e3zBzcT376PfXHj5o3HDx/fuXP/4b3H95/cf/ro5bnDB7gn/zsuXb5u5aYDx04dP7j/8Ikzlx7Fvn145ejJ48f27Vm/dtnixSuWrl6zfN7MsRMnTBw3Y/jsaUf3BvC/Fg==" alt=""><span class="brand-title">SKAZKA</span><em>Workspace</em><span class="brand-divider"><i></i>◇<i></i></span><span class="owner">МОЁ ПРОСТРАНСТВО</span></button>
+  <nav id="menu"></nav>
+  <section class="sidebar-tools" aria-label="Быстрый доступ">
+    <div class="sidebar-tools-title">Быстрый доступ</div>
+    <div class="sidebar-tools-list">
+      <button class="tool-chip" type="button" data-action="search">Поиск</button>
+      <button class="tool-chip" type="button" data-action="task">Новая задача</button>
+      <button class="tool-chip" type="button" data-section="grimoire">Гримуар</button>
+      <button class="tool-chip" type="button" data-section="solutions">Банк решений</button>
+    </div>
+  </section>
+</aside>
+<main class="main" id="home">
+  <div class="hero-art" aria-hidden="true"></div>
+  <header class="topbar">
+    <button class="mobile-menu" type="button" aria-label="Открыть меню" aria-controls="sidebar" aria-expanded="false"><svg class="icon"><use href="#menu-toggle"/></svg></button>
+    <button class="search-trigger" data-action="search" aria-label="Поиск по всему workspace"><svg class="icon"><use href="#search"/></svg><span>Поиск по всему workspace...</span><kbd>Ctrl + K</kbd></button>
+    <div class="utilities"><button data-action="notifications" aria-label="Уведомления"><svg class="icon"><use href="#bell"/></svg></button><button data-action="help" aria-label="Справка"><svg class="icon"><use href="#help"/></svg></button><button data-action="settings" aria-label="Настройки"><svg class="icon"><use href="#settings"/></svg></button><button class="world" data-action="worlds" aria-label="Миры"><svg class="icon"><use href="#bamboo"/></svg></button></div>
+  </header>
+  <section class="welcome" aria-label="Приветствие"><div class="greeting">Добро пожаловать в</div><h1>SKAZKA <em>Workspace</em></h1><p>Моё пространство проектов, кейсов<br>и профессионального роста</p><div class="welcome-divider" aria-hidden="true"><span></span>◇<span></span></div><svg class="brush" viewBox="0 0 124 25" aria-hidden="true"><path fill="none" stroke="#a54231" stroke-width="2.6" d="M2 20Q34 7 88 4L120 5M3 22 36 13M16 15 62 4"/></svg></section>
+  <section class="actions" aria-label="Быстрые действия" id="actions"></section>
+  <section class="work-strip" aria-label="Рабочие блоки">
+    <section class="mini-panel continue frame">
+      <header class="panel-head"><svg class="icon"><use href="#bookmark"/></svg><h2>Продолжить работу</h2></header>
+      <div class="continue-list" id="continueList"></div>
+    </section>
+    <section class="mini-panel pulse frame">
+      <header class="panel-head"><svg class="icon"><use href="#clock"/></svg><h2>Рабочий пульс</h2></header>
+      <div class="pulse-list" id="pulseList"></div>
+    </section>
+  </section>
+  <div class="panels">
+    <section class="panel focus frame"><header class="panel-head"><svg class="icon"><use href="#target"/></svg><h2>Текущий фокус</h2><select id="period" aria-label="Период фокуса"><option value="week">Эта неделя</option><option value="month">Этот месяц</option><option value="all">Все задачи</option></select></header><div class="focus-content"><h3 id="focusTitle">Пока нет задач</h3><div class="progress-line"><progress id="progress" max="100" value="0" aria-label="Прогресс"></progress><span id="percent">—</span></div><div id="taskList" class="task-list"><button class="empty-add" data-action="task"><span class="empty-check">+</span> Запланировать первую задачу</button></div></div></section>
+    <section class="panel history frame"><header class="panel-head"><svg class="icon"><use href="#clock"/></svg><h2>Последние обновления</h2><button class="show-all" data-action="history">Смотреть все <svg class="icon"><use href="#arrow"/></svg></button></header><div class="history-list" id="historyList"><p class="history-empty">Пока нет обновлений.<br>Здесь появится история работы.</p></div></section>
+  </div>
+  <section class="card-grid" id="sections" aria-label="Разделы пространства"></section>
+</main></div>
+<dialog id="dialog"><div class="dialog-header"><div><small>Технический предпросмотр · не утверждённый макет</small><h2 id="dialogTitle"></h2></div><button id="close" aria-label="Закрыть">×</button></div><div id="dialogBody"></div></dialog>
+<template id="empty-template"><p>Пока нет записей.</p></template>
+<script src="./app.js"></script></body></html>
