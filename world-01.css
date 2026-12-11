@@ -184,3 +184,20 @@ html[data-world="01"] body {background:var(--w01-dark)}
 [data-world="01"] .section-card .card-title,[data-world="01"] .section-card .description {position:relative;z-index:1}
 [data-world="01"] .section-card .card-arrow {z-index:1}
 [data-world="01"] .section-card[data-section="grimoire"]::before {background:linear-gradient(90deg,rgba(184,198,174,.91) 0%,rgba(184,198,174,.58) 40%,rgba(184,198,174,.12) 65%,transparent 86%)}
+
+/* 01 — visual corrections 11.12: the image remains separate; live labels stay above the wash. */
+[data-world="01"] .section-card::before {
+  background:linear-gradient(90deg,#f1e4d1f5 0%,#f1e4d1e8 40%,#f1e4d1d9 64%,#f1e4d19c 82%,#f1e4d115 100%);
+}
+[data-world="01"] .section-card[data-section="grimoire"]::before {
+  background:linear-gradient(90deg,#dce2cdec 0%,#dce2cde5 40%,#dce2cdd5 64%,#dce2cd9c 82%,#dce2cd15 100%);
+}
+[data-world="01"] .section-card .card-title,
+[data-world="01"] .section-card .description {color:#201910;text-shadow:0 1px 2px #f7eedc,0 0 5px #f7eedc;z-index:1}
+[data-world="01"] .section-card .description {font-weight:500}
+[data-world="01"] .section-card .card-meta {color:#30261c;background:#f3e8d4;border-color:#c5b194;text-shadow:none}
+[data-world="01"] .hero-art {background-image:url("./assets/01/hero.svg?v=3");mask-image:linear-gradient(to bottom,#000 0%,#000 85%,transparent 100%)}
+[data-world="01"] .sidebar-landscape {background-image:url("./assets/01/sidebar-bottom.svg?v=3");background-position:center bottom;background-size:100% 100%;opacity:1;mask-image:linear-gradient(to bottom,transparent 0%,#000 18%)}
+@media(max-width:767px), (max-width:1366px) and (hover:none) and (pointer:coarse) {
+  [data-world="01"] .hero-art {background-size:auto 100%}
+}
