@@ -253,3 +253,57 @@
  .workspace:before{width:clamp(180px,18vw,220px)}
  .section-card:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#172e29a0,transparent 83%);pointer-events:none}
 }
+
+/* Stage 05B — quick access stays inside the existing sidebar ornament.
+   Keep the desktop/drawer breakpoints and all button handlers unchanged. */
+.sidebar-tools {
+  --tools-cut: 8px;
+  isolation: isolate;
+  margin-inline-start: calc(18 * var(--u) + 8px);
+  margin-inline-end: calc(5 * var(--u) + 8px);
+  padding: clamp(8px, calc(11 * var(--u)), 14px);
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  clip-path: none;
+}
+.sidebar-tools::before,
+.sidebar-tools::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  clip-path: polygon(var(--tools-cut) 0, calc(100% - var(--tools-cut)) 0, 100% var(--tools-cut), 100% calc(100% - var(--tools-cut)), calc(100% - var(--tools-cut)) 100%, var(--tools-cut) 100%, 0 calc(100% - var(--tools-cut)), 0 var(--tools-cut));
+}
+.sidebar-tools::before {
+  inset: 0;
+  background: #bba67b;
+}
+.sidebar-tools::after {
+  --tools-cut: 7px;
+  inset: 1px;
+  background: linear-gradient(180deg, #19352e, #203b34);
+}
+.sidebar-tools-title {
+  margin: 0 0 8px;
+  padding: 0 0 7px;
+  border-bottom: 1px solid #bba67b66;
+  text-align: center;
+  font-size: clamp(15px, calc(18 * var(--u)), 23px);
+}
+.sidebar-tools-list {
+  gap: clamp(5px, calc(7 * var(--u)), 9px);
+  grid-auto-rows: 1fr;
+}
+.tool-chip {
+  min-width: 0;
+  min-height: max(44px, calc(40 * var(--u)));
+  padding: 6px clamp(2px, calc(4 * var(--u)), 6px);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #f8f0df1a, #f8f0df08);
+  white-space: normal;
+  line-height: 1.15;
+}
+.tool-chip:hover {
+  background: linear-gradient(180deg, #f8f0df24, #f8f0df0f);
+}
