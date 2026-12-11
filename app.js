@@ -105,7 +105,7 @@ function detail(id){const r=ws.get(id);if(!r)return;open(r.title);info((labels[r
 function search(){open('Поиск по workspace');const input=make('input','dialog-search');input.type='search';input.placeholder='Название записи или тег';input.setAttribute('aria-label','Поисковый запрос');const results=make('div');function update(){const q=input.value.trim();results.replaceChildren();if(!q){results.append(make('p','dialog-message','Введите запрос.'));return;}const found=ws.search(q);if(!found.length)results.append(make('p','dialog-message','Ничего не найдено.'));else results.append(recordList(found));}input.addEventListener('input',update);body.append(input,results);update();input.focus();}
 function history(){open('Последние обновления');const l=make('div','dialog-list');for(const h of ws.history()){const r=ws.get(h.recordId);if(!r)continue;const b=make('button','',r.title);b.append(make('small','',dateText(h.at)+' · '+({create:'создание',update:'изменение',archive:'архивирование',restore:'восстановление'}[h.action]||h.action)));b.addEventListener('click',()=>detail(r.id));l.append(b);}if(!l.children.length)info('Пока нет обновлений.');else body.append(l);}
 // Мир меняет только представление; экземпляр ws и записи остаются теми же.
-// Ветка разработки 01: отдельные SVG-иллюстрации, визуальная версия для согласования.
+// Ветка разработки 01: самостоятельные иллюстрации WebP на карточках; визуальная версия для согласования.
 const worldTitles=Object.freeze({'04':'Тысяча осеней','01':'Поднебесная'});
 const originalWelcome=$('.welcome p').cloneNode(true);
 function applyWorld(id){
@@ -119,7 +119,7 @@ function applyWorld(id){
  for(const card of document.querySelectorAll('.section-card')){
    const img=card.querySelector('img');
    if(id==='04'){img.src=cardAssets[card.dataset.section];img.hidden=false;}
-   else{const revised=['education','important-files','archive'].includes(card.dataset.section);img.src='./assets/01/cards/'+card.dataset.section+'.svg'+(revised?'?v=2':'');img.hidden=false;}
+   else{img.src='./assets/01/cards/'+card.dataset.section+'.webp';img.hidden=false;}
  }
  try{saveWorldPreference(window.localStorage,id);}catch{}
 }
