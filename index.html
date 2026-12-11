@@ -53,6 +53,11 @@
   </header>
   <section class="welcome" aria-label="Приветствие"><div class="greeting">Добро пожаловать в</div><h1>SKAZKA <em>Workspace</em></h1><p>Моё пространство проектов, кейсов<br>и профессионального роста</p><div class="welcome-divider" aria-hidden="true"><span></span>◇<span></span></div><svg class="brush" viewBox="0 0 124 25" aria-hidden="true"><path fill="none" stroke="#a54231" stroke-width="2.6" d="M2 20Q34 7 88 4L120 5M3 22 36 13M16 15 62 4"/></svg></section>
   <section class="actions" aria-label="Быстрые действия" id="actions"></section>
+  <div class="panels">
+    <section class="panel focus frame"><header class="panel-head"><svg class="icon"><use href="#target"/></svg><h2>Текущий фокус</h2><select id="period" aria-label="Период фокуса"><option value="week">Эта неделя</option><option value="month">Этот месяц</option><option value="all">Все задачи</option></select></header><div class="focus-content"><h3 id="focusTitle">Пока нет задач</h3><div class="progress-line"><progress id="progress" max="100" value="0" aria-label="Прогресс"></progress><span id="percent">—</span></div><div id="taskList" class="task-list"><button class="empty-add" data-action="task"><span class="empty-check">+</span> Запланировать первую задачу</button></div></div></section>
+    <section class="panel history frame"><header class="panel-head"><svg class="icon"><use href="#clock"/></svg><h2>Последние обновления</h2><button class="show-all" data-action="history">Смотреть все <svg class="icon"><use href="#arrow"/></svg></button></header><div class="history-list" id="historyList"><p class="history-empty">Пока нет обновлений.<br>Здесь появится история работы.</p></div></section>
+  </div>
+  <section class="card-grid" id="sections" aria-label="Разделы пространства"></section>
   <section class="work-strip" aria-label="Рабочие блоки">
     <section class="mini-panel continue frame">
       <header class="panel-head"><svg class="icon"><use href="#bookmark"/></svg><h2>Продолжить работу</h2></header>
@@ -63,11 +68,6 @@
       <div class="pulse-list" id="pulseList"></div>
     </section>
   </section>
-  <div class="panels">
-    <section class="panel focus frame"><header class="panel-head"><svg class="icon"><use href="#target"/></svg><h2>Текущий фокус</h2><select id="period" aria-label="Период фокуса"><option value="week">Эта неделя</option><option value="month">Этот месяц</option><option value="all">Все задачи</option></select></header><div class="focus-content"><h3 id="focusTitle">Пока нет задач</h3><div class="progress-line"><progress id="progress" max="100" value="0" aria-label="Прогресс"></progress><span id="percent">—</span></div><div id="taskList" class="task-list"><button class="empty-add" data-action="task"><span class="empty-check">+</span> Запланировать первую задачу</button></div></div></section>
-    <section class="panel history frame"><header class="panel-head"><svg class="icon"><use href="#clock"/></svg><h2>Последние обновления</h2><button class="show-all" data-action="history">Смотреть все <svg class="icon"><use href="#arrow"/></svg></button></header><div class="history-list" id="historyList"><p class="history-empty">Пока нет обновлений.<br>Здесь появится история работы.</p></div></section>
-  </div>
-  <section class="card-grid" id="sections" aria-label="Разделы пространства"></section>
 </main></div>
 <dialog id="dialog"><div class="dialog-header"><div><small>Технический предпросмотр · не утверждённый макет</small><h2 id="dialogTitle"></h2></div><button id="close" aria-label="Закрыть">×</button></div><div id="dialogBody"></div></dialog>
 <template id="empty-template"><p>Пока нет записей.</p></template>

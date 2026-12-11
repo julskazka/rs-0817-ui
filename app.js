@@ -119,7 +119,7 @@ function applyWorld(id){
  for(const card of document.querySelectorAll('.section-card')){
    const img=card.querySelector('img');
    if(id==='04'){img.src=cardAssets[card.dataset.section];img.hidden=false;}
-   else{img.src='./assets/01/cards/'+card.dataset.section+'.svg';img.hidden=false;}
+   else{const revised=['education','important-files','archive'].includes(card.dataset.section);img.src='./assets/01/cards/'+card.dataset.section+'.svg'+(revised?'?v=2':'');img.hidden=false;}
  }
  try{saveWorldPreference(window.localStorage,id);}catch{}
 }

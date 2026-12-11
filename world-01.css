@@ -59,8 +59,8 @@ html[data-world="01"] body {background:var(--w01-dark)}
 [data-world="01"] .welcome h1::after {content:"";display:inline-block;width:calc(31*var(--u));height:calc(31*var(--u));margin-left:calc(12*var(--u));background:url("./assets/01/logo-mark.svg") center/contain no-repeat}
 [data-world="01"] .welcome p {font-style:normal;text-shadow:0 1px 5px #000;color:#d4c6b3;font-size:calc(14*var(--u));letter-spacing:.22em;text-transform:uppercase;line-height:1.5}
 [data-world="01"] .welcome-divider,[data-world="01"] .brush {display:none}
-[data-world="01"] .actions {grid-template-columns:repeat(3,minmax(0,1fr));height:auto;min-height:calc(56*var(--u));padding-inline:calc(78*var(--u));gap:calc(18*var(--u));margin-bottom:calc(20*var(--u))}
-[data-world="01"] .actions .quick[data-action="task"] {display:none} /* Задачи доступны в Быстром доступе и Фокусе. */
+[data-world="01"] .actions {grid-template-columns:repeat(4,minmax(0,1fr));height:auto;min-height:calc(56*var(--u));padding-inline:0;gap:calc(18*var(--u));margin-bottom:calc(20*var(--u))}
+[data-world="01"] .quick[data-action="task"] {background:linear-gradient(180deg,#655b49,#3d342a)}
 [data-world="01"] .quick,[data-world="01"] .quick.primary {min-height:calc(56*var(--u));color:#f2e9db;clip-path:none;border:1px solid #b39c76;border-radius:10px;box-shadow:inset 0 0 0 3px #a890694d;filter:none;background:linear-gradient(180deg,#706352,#4a3e34)}
 [data-world="01"] .quick[data-action="project"] {background:linear-gradient(180deg,#843e2d,#501b17)}
 [data-world="01"] .quick[data-action="material"] {background:linear-gradient(180deg,#5b7064,#283b34)}
@@ -90,7 +90,7 @@ html[data-world="01"] body {background:var(--w01-dark)}
 [data-world="01"] .section-card .description {max-width:75%;text-shadow:none;font-family:var(--serif);font-size:calc(16*var(--u))}
 [data-world="01"] .card-meta {color:#42382c;background:#f2e9dbb3}
 [data-world="01"] .card-arrow {background:#e8d9c4;color:#211b16;border-color:#a89069;box-shadow:none}
-[data-world="01"] .work-strip {order:2;margin:calc(16*var(--u)) 0 0}
+[data-world="01"] .work-strip {margin:calc(16*var(--u)) 0 0}
 [data-world="01"] .continue-item,[data-world="01"] .pulse-card {background:#ffffff08;border-color:#a8906966;box-shadow:none}
 [data-world="01"] .continue-item strong,[data-world="01"] .continue-item span,[data-world="01"] .continue-item em,[data-world="01"] .pulse-card b,[data-world="01"] .pulse-card span {color:#f2e9db}
 [data-world="01"] dialog {background:#282522;color:#f2e9db;border-color:#a89069}
@@ -128,7 +128,7 @@ html[data-world="01"] body {background:var(--w01-dark)}
 @media(max-width:680px) {
   [data-world="01"] .welcome h1::after {width:23px;height:23px;margin-left:6px}
   [data-world="01"] .welcome p {font-size:12px;letter-spacing:.15em}
-  [data-world="01"] .actions {grid-template-columns:1fr}
+  [data-world="01"] .actions {grid-template-columns:repeat(2,minmax(0,1fr))}
   [data-world="01"] .quick {min-height:52px}
   [data-world="01"] .card-grid {grid-template-columns:1fr;grid-auto-rows:minmax(142px,auto)}
   [data-world="01"] .section-card:last-child {width:auto;grid-column:auto}
@@ -158,3 +158,22 @@ html[data-world="01"] body {background:var(--w01-dark)}
 @media(max-width:767px), (max-width:1366px) and (hover:none) and (pointer:coarse) {
   [data-world="01"] .hero-art {background-size:auto 100%;background-position:right top}
 }
+
+/* Обе темы: рабочие блоки после разделов, порядок одинаков и в DOM, и на экране. */
+[data-world="04"] .work-strip {margin:calc(16*var(--u)) 0 0}
+[data-world="04"] .card-grid {flex:0 0 auto}
+[data-world="01"] .actions .quick {min-width:0;gap:clamp(6px,1vw,14px);padding:10px 12px;white-space:normal;line-height:1.15;text-align:center}
+[data-world="01"] .actions .quick .icon {width:clamp(23px,2vw,31px);height:clamp(23px,2vw,31px)}
+@media(max-width:1030px) {
+  [data-world="01"] .actions {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:768px) and (hover:hover), (min-width:1367px) {
+  [data-world="01"] .actions .quick {font-size:clamp(15px,1.42vw,22px)}
+}
+@media(max-width:680px) {
+  [data-world="01"] .actions .quick {font-size:clamp(14px,3.8vw,16px);min-height:58px;padding:8px 6px}
+}
+[data-world="01"] .section-card:is([data-section="education"],[data-section="important-files"],[data-section="archive"]) > img {
+  object-position:right center;object-fit:cover;
+}
+/* Asset revision 2: prevent browser cache from retaining the three previous illustrations. */
