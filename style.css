@@ -307,3 +307,18 @@
 .tool-chip:hover {
   background: linear-gradient(180deg, #f8f0df24, #f8f0df0f);
 }
+
+
+/* 04 — readable live text on the approved illustrated cards; artwork and geometry unchanged. */
+[data-world="04"] .section-card::before {
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(17,39,34,.91) 0%,rgba(17,39,34,.84) 38%,rgba(17,39,34,.73) 62%,rgba(17,39,34,.48) 82%,rgba(17,39,34,.06) 100%);
+}
+[data-world="04"] .section-card .card-title,
+[data-world="04"] .section-card .description {
+  position:relative;z-index:1;color:#fff9ed;
+  text-shadow:0 1px 3px #142720,0 0 7px #142720;
+}
+[data-world="04"] .section-card .description {font-weight:500}
+[data-world="04"] .section-card .card-meta {z-index:1;background:#203934;color:#fff9ed;border-color:#d5c7a6;text-shadow:none}
+[data-world="04"] .section-card .card-arrow {z-index:1}
