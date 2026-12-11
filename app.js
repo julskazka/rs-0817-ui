@@ -1,5 +1,5 @@
 // Независимая от интерфейса модель. Не подключается к GitHub и не сохраняет ключи.
-const WORLDS = Object.freeze(['04','05','01']);
+const WORLDS = Object.freeze(['04','01']);
 const DEFAULT_WORLD = '04';
 const SECTIONS = Object.freeze([
  ['projects','Проекты'], ['cases','Кейсы'], ['education','Мои обучения'],
@@ -104,7 +104,38 @@ function section(id){if(id==='home'){close();window.scrollTo(0,0);return;}open(l
 function detail(id){const r=ws.get(id);if(!r)return;open(r.title);info((labels[r.type]||r.type)+' · '+r.source.description);const f=make('form','dialog-form'),l=make('label','','Название'),input=make('input');input.required=true;input.value=r.title;l.append(input);const b=make('button','','Сохранить пробное изменение');b.type='submit';f.append(l,b);f.addEventListener('submit',e=>{e.preventDefault();try{ws.update(r.id,r.version,{title:input.value.trim()});render();detail(id);}catch(err){info(err.message);}});body.append(f);body.append(btn(r.archivedAt?'Восстановить':'В архив',()=>{r.archivedAt?ws.restore(id,r.version):ws.archive(id,r.version);render();section(r.archivedAt?r.type:'archive');}));}
 function search(){open('Поиск по workspace');const input=make('input','dialog-search');input.type='search';input.placeholder='Название записи или тег';input.setAttribute('aria-label','Поисковый запрос');const results=make('div');function update(){const q=input.value.trim();results.replaceChildren();if(!q){results.append(make('p','dialog-message','Введите запрос.'));return;}const found=ws.search(q);if(!found.length)results.append(make('p','dialog-message','Ничего не найдено.'));else results.append(recordList(found));}input.addEventListener('input',update);body.append(input,results);update();input.focus();}
 function history(){open('Последние обновления');const l=make('div','dialog-list');for(const h of ws.history()){const r=ws.get(h.recordId);if(!r)continue;const b=make('button','',r.title);b.append(make('small','',dateText(h.at)+' · '+({create:'создание',update:'изменение',archive:'архивирование',restore:'восстановление'}[h.action]||h.action)));b.addEventListener('click',()=>detail(r.id));l.append(b);}if(!l.children.length)info('Пока нет обновлений.');else body.append(l);}
-function worlds(){open('Миры');info('Главная 04 — текущий этап. Две альтернативные темы ещё не реализованы.');const l=make('div','world-options');for(const [id,title] of [['04','Тысяча осеней'],['05','Путь странника'],['01','Поднебесная']]){const b=make('button','',id+' · '+title+(id!=='04'?' — следующий этап':''));b.type='button';if(id===DEFAULT_WORLD){b.setAttribute('aria-current','true');b.addEventListener('click',close);}else b.disabled=true;l.append(b);}body.append(l);}
+// Мир меняет только представление; экземпляр ws и записи остаются теми же.
+// Ветка разработки 01: отдельные SVG-иллюстрации, визуальная версия для согласования.
+const worldTitles=Object.freeze({'04':'Тысяча осеней','01':'Поднебесная'});
+const originalWelcome=$('.welcome p').cloneNode(true);
+function applyWorld(id){
+ if(!Object.hasOwn(worldTitles,id))id=DEFAULT_WORLD;
+ ws.setWorld(id);
+ document.documentElement.dataset.world=id;
+ document.title='SKAZKA Workspace — '+worldTitles[id];
+ const p=$('.welcome p');
+ if(id==='01')p.textContent='Проекты • Опыт • Знания • Развитие';
+ else p.replaceChildren(...Array.from(originalWelcome.childNodes,n=>n.cloneNode(true)));
+ for(const card of document.querySelectorAll('.section-card')){
+   const img=card.querySelector('img');
+   if(id==='04'){img.src=cardAssets[card.dataset.section];img.hidden=false;}
+   else{img.src='./assets/01/cards/'+card.dataset.section+'.svg';img.hidden=false;}
+ }
+ try{saveWorldPreference(window.localStorage,id);}catch{}
+}
+function worlds(){
+ open('Миры');
+ info('Поднебесная — первая визуальная версия для согласования. Данные не меняются при выборе мира.');
+ const l=make('div','world-options');
+ for(const [id,title] of Object.entries(worldTitles).sort((a,b)=>a[0]==='04'?-1:b[0]==='04'?1:0)){
+  const b=make('button','',id+' · '+title+(id==='01'?' — предпросмотр':''));
+  b.type='button';
+  if(id===ws.world)b.setAttribute('aria-current','true');
+  b.addEventListener('click',()=>{applyWorld(id);close();});
+  l.append(b);
+ }
+ body.append(l);
+}
 const actions={search,history,worlds,project:()=>create('projects'),material:()=>create('inbox'),case:()=>create('cases'),task:()=>create('tasks'),notifications:()=>{open('Уведомления');info('Новых уведомлений нет.');},help:()=>{open('Справка');info('Ctrl + K — поиск. Карточки открывают технический просмотр разделов. Пробные записи работают до перезагрузки.');},settings:()=>{open('Настройки');info('GitHub не подключён. Доступно только локальное тестирование.');body.append(btn('Миры',worlds));}};
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-action],button[data-section]');if(!b)return;if(drawerOpen){setDrawer(false);$('.mobile-menu').focus();}if(b.dataset.action)actions[b.dataset.action]?.();else section(b.dataset.section);});
 // Адаптивное меню: отдельное от рабочих диалогов, без дублирования навигации.
@@ -128,3 +159,5 @@ compact.addEventListener('change',()=>setDrawer(false));
 setDrawer(false);
 document.addEventListener('keydown',e=>{if(drawerOpen&&e.key==='Escape'){e.preventDefault();setDrawer(false,true);return;}if(drawerOpen&&e.key==='Tab'){const items=[...drawer.querySelectorAll('button:not([disabled])')];const first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(drawerOpen){setDrawer(false);menuToggle.focus();}search();}});render();
+
+try{applyWorld(readWorldPreference(window.localStorage));}catch{applyWorld(DEFAULT_WORLD);}
