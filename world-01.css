@@ -119,3 +119,27 @@ html[data-world="01"] body {background:var(--w01-dark)}
   [data-world="01"] .section-card:last-child {width:auto;grid-column:auto}
   [data-world="01"] .work-strip {grid-template-columns:1fr}
 }
+
+/* Первый набор самостоятельных иллюстраций. Не является точной копией живописного референса. */
+[data-world="01"] {
+  --w01-hero-art:url("./assets/01/hero.svg");
+  --w01-sidebar-art:url("./assets/01/sidebar-bottom.svg");
+  --w01-focus-art:url("./assets/01/focus-art.svg");
+  --w01-history-art:url("./assets/01/history-art.svg");
+  --w01-page-art:url("./assets/01/page-bottom.svg");
+}
+[data-world="01"] .workspace {background:#171615 url("./assets/01/dark-texture.svg") repeat}
+[data-world="01"] .sidebar {background:#12110f url("./assets/01/dark-texture.svg") repeat}
+[data-world="01"] .hero-art {background-size:100% 100%}
+[data-world="01"] .section-card,[data-world="01"] .section-card:nth-child(n) {background:#d6c5b2 url("./assets/01/paper-texture.svg") repeat}
+[data-world="01"] .section-card[data-section="grimoire"] {background:#9ba99b}
+[data-world="01"] .section-card>img {display:block}
+[data-world="01"] .section-card .card-title,[data-world="01"] .section-card .description {color:#211b16;text-shadow:0 1px 1px #e6d8c380}
+[data-world="01"] .section-card .card-meta {z-index:1}
+@media(min-width:1200px) and (hover:hover), (min-width:1367px) {
+  [data-world="01"] .main {min-height:100dvh}
+  [data-world="01"] .card-grid {flex:0 0 auto;grid-template-rows:repeat(3,minmax(calc(140*var(--u)),auto))}
+}
+@media(max-width:767px), (max-width:1366px) and (hover:none) and (pointer:coarse) {
+  [data-world="01"] .hero-art {background-size:auto 100%;background-position:right top}
+}
