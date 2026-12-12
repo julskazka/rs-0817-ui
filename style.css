@@ -312,7 +312,7 @@
 /* 04 — readable live text on the approved illustrated cards; artwork and geometry unchanged. */
 [data-world="04"] .section-card::before {
   content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
-  background:linear-gradient(90deg,rgba(17,39,34,.91) 0%,rgba(17,39,34,.84) 38%,rgba(17,39,34,.73) 62%,rgba(17,39,34,.48) 82%,rgba(17,39,34,.06) 100%);
+  background:linear-gradient(90deg,rgba(17,39,34,.79) 0%,rgba(17,39,34,.68) 38%,rgba(17,39,34,.55) 62%,rgba(17,39,34,.30) 82%,rgba(17,39,34,.03) 100%);
 }
 [data-world="04"] .section-card .card-title,
 [data-world="04"] .section-card .description {

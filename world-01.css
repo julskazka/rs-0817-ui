@@ -187,10 +187,10 @@ html[data-world="01"] body {background:var(--w01-dark)}
 
 /* 01 — visual corrections 11.12: the image remains separate; live labels stay above the wash. */
 [data-world="01"] .section-card::before {
-  background:linear-gradient(90deg,#f1e4d1f5 0%,#f1e4d1e8 40%,#f1e4d1d9 64%,#f1e4d19c 82%,#f1e4d115 100%);
+  background:linear-gradient(90deg,#f1e4d1d9 0%,#f1e4d1bd 40%,#f1e4d191 64%,#f1e4d14d 82%,#f1e4d108 100%);
 }
 [data-world="01"] .section-card[data-section="grimoire"]::before {
-  background:linear-gradient(90deg,#dce2cdec 0%,#dce2cde5 40%,#dce2cdd5 64%,#dce2cd9c 82%,#dce2cd15 100%);
+  background:linear-gradient(90deg,#dce2cdd4 0%,#dce2cdbd 40%,#dce2cd91 64%,#dce2cd4d 82%,#dce2cd08 100%);
 }
 [data-world="01"] .section-card .card-title,
 [data-world="01"] .section-card .description {color:#201910;text-shadow:0 1px 2px #f7eedc,0 0 5px #f7eedc;z-index:1}
