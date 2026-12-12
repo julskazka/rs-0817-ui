@@ -196,8 +196,8 @@ html[data-world="01"] body {background:var(--w01-dark)}
 [data-world="01"] .section-card .description {color:#201910;text-shadow:0 1px 2px #f7eedc,0 0 5px #f7eedc;z-index:1}
 [data-world="01"] .section-card .description {font-weight:500}
 [data-world="01"] .section-card .card-meta {color:#30261c;background:#f3e8d4;border-color:#c5b194;text-shadow:none}
-[data-world="01"] .hero-art {background-image:url("./assets/01/hero.svg?v=3");mask-image:linear-gradient(to bottom,#000 0%,#000 85%,transparent 100%)}
-[data-world="01"] .sidebar-landscape {background-image:url("./assets/01/sidebar-bottom.svg?v=3");background-position:center bottom;background-size:100% 100%;opacity:1;mask-image:linear-gradient(to bottom,transparent 0%,#000 18%)}
+[data-world="01"] .hero-art {background-image:url("./assets/01/hero-painted.webp?v=1");mask-image:linear-gradient(to bottom,#000 0%,#000 85%,transparent 100%)}
+[data-world="01"] .sidebar-landscape {background-image:url("./assets/01/sidebar-painted.webp?v=1");background-position:center bottom;background-size:100% 100%;opacity:1;mask-image:linear-gradient(to bottom,transparent 0%,#000 18%)}
 @media(max-width:767px), (max-width:1366px) and (hover:none) and (pointer:coarse) {
   [data-world="01"] .hero-art {background-size:auto 100%}
 }
