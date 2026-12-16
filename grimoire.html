@@ -2,26 +2,35 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://api.github.com; frame-src 'self' blob: about:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer"><title>Гримуар — SKAZKA Workspace</title>
-<style>*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:#e8ede5;color:#283c37;font:16px/1.6 system-ui,sans-serif}main{min-height:100%;display:grid;place-items:center;padding:24px}section{width:min(100%,480px);padding:30px;background:#fffdf6;border:1px solid #c6cfc0;border-radius:14px}h1{font:normal 36px Georgia,serif;margin:12px 0}p{margin:12px 0}label{display:block;font-weight:600;margin:20px 0 6px}input,button{width:100%;padding:12px;font:inherit;border:1px solid #b4c0af;border-radius:8px}button{background:#24463e;color:white;cursor:pointer;margin-top:12px}button:disabled{opacity:.6;cursor:wait}a{color:#355d4d}small{display:block;color:#607169;margin-top:12px}.eyebrow{letter-spacing:.18em;font-size:12px;color:#607169}#status{color:#8f302a;min-height:1.6em;overflow-wrap:anywhere}iframe{display:block;width:100%;height:100%;border:0} [hidden]{display:none!important}</style>
-</head><body><main id="gate"><section><a href="./index.html">← SKAZKA Workspace</a><p class="eyebrow">ЛИЧНАЯ БИБЛИОТЕКА</p><h1>Гримуар</h1><p>Материалы хранятся в закрытом репозитории. Для открытия нужен ключ GitHub только для чтения.</p><form id="access"><label for="key">Ключ доступа GitHub</label><input id="key" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" required><button id="submit" type="submit">Открыть гримуар</button></form><p id="status" role="status" aria-live="polite"></p><small><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Создать ключ GitHub</a> → Only select repositories → rs-0817-data → Contents: Read-only. Ключ отправляется только в GitHub, не сохраняется в приложении и не публикуется.</small></section></main>
+<style>*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:#e8ede5;color:#283c37;font:16px/1.6 system-ui,sans-serif}main{min-height:100%;display:grid;place-items:center;padding:24px}section{width:min(100%,480px);padding:30px;background:#fffdf6;border:1px solid #c6cfc0;border-radius:14px}h1{font:normal 36px Georgia,serif;margin:12px 0}p{margin:12px 0}label{display:block;font-weight:600;margin:20px 0 6px}input,button{width:100%;padding:12px;font:inherit;border:1px solid #b4c0af;border-radius:8px}button{background:#24463e;color:white;cursor:pointer;margin-top:12px}button:disabled{opacity:.6;cursor:wait}a{color:#355d4d}small{display:block;color:#607169;margin-top:12px}.eyebrow{letter-spacing:.18em;font-size:12px;color:#607169}#status{color:#8f302a;min-height:1.6em;overflow-wrap:anywhere}iframe{display:block;width:100%;flex:1;min-height:0;border:0}#readerBar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 12px;background:#f8f6ee;border-bottom:1px solid #c6cfc0}#readerBar button{width:auto;margin:0;padding:5px 10px;background:transparent;color:#355d4d;font-size:12px}.remember{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:400;margin:12px 0 0}.remember input{width:auto;accent-color:#24463e}.notice{font-size:12px;color:#607169} [hidden]{display:none!important}</style>
+</head><body><main id="gate"><section><a href="./index.html">← SKAZKA Workspace</a><p class="eyebrow">ЛИЧНАЯ БИБЛИОТЕКА</p><h1>Гримуар</h1><p>Материалы хранятся в закрытом репозитории. Для открытия нужен ключ GitHub только для чтения.</p><form id="access"><label for="key">Ключ доступа GitHub</label><input id="key" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" required><label class="remember"><input id="remember" type="checkbox" checked> Запомнить ключ на этом устройстве</label><p class="notice">Только на личном компьютере. Сохранённый ключ доступен скриптам сайтов на этом же домене. Используй исключительно ключ с правом чтения rs-0817-data.</p><button id="submit" type="submit">Открыть гримуар</button></form><p id="status" role="status" aria-live="polite"></p><small><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Создать ключ GitHub</a> → Only select repositories → rs-0817-data → Contents: Read-only. Ключ передаётся только в GitHub. При включённом запоминании он хранится в браузере, а не в репозитории.</small></section></main>
+<header id="readerBar" hidden><a href="./index.html">← SKAZKA Workspace</a><button type="button" id="forget">Забыть ключ</button></header>
 <iframe id="reader" title="Гримуар знаний" hidden sandbox="allow-scripts allow-same-origin allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox"></iframe>
 <script>
 'use strict';
-const form=document.getElementById('access'), input=document.getElementById('key'), submit=document.getElementById('submit'), status=document.getElementById('status'), gate=document.getElementById('gate'), reader=document.getElementById('reader');
-form.addEventListener('submit',async e=>{
- e.preventDefault();if(submit.disabled)return;
- let key=input.value.trim();if(!key)return;
- input.value='';submit.disabled=true;submit.textContent='Загружаем гримуар…';status.textContent='';
- try {
-  const request=fetch('https://api.github.com/repos/julskazka/rs-0817-data/contents/grimoire/grimoire_library_clean.html?ref=main',{headers:{Accept:'application/vnd.github.raw+json',Authorization:'Bearer '+key},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
-  key='';
-  const response=await request;
-  if(!response.ok){if([401,403,404].includes(response.status))throw new Error('GitHub не предоставил доступ. Проверь срок ключа, репозиторий rs-0817-data и право Contents: Read-only (код '+response.status+').');throw new Error('GitHub вернул ошибку '+response.status+'.');}
+const form=document.getElementById('access'), input=document.getElementById('key'), submit=document.getElementById('submit'), status=document.getElementById('status'), gate=document.getElementById('gate'), reader=document.getElementById('reader'), remember=document.getElementById('remember'), bar=document.getElementById('readerBar');
+const storageKey='skazka.rs-0817-data.read-token.v1';
+function readKey(){try{return localStorage.getItem(storageKey)||'';}catch{return '';}}
+function removeKey(){try{localStorage.removeItem(storageKey);return true;}catch{return false;}}
+let running=false;
+async function loadGrimoire(key,save){
+ if(running||!key)return;
+ running=true;input.value='';submit.disabled=true;submit.textContent='Загружаем гримуар…';status.textContent='Открываем закрытую библиотеку…';
+ try{
+  const response=await fetch('https://api.github.com/repos/julskazka/rs-0817-data/contents/grimoire/grimoire_library_clean.html?ref=main',{headers:{Accept:'application/vnd.github.raw+json',Authorization:'Bearer '+key},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
+  if(!response.ok){if([401,403,404].includes(response.status)){throw Error('GitHub не предоставил доступ. Проверь срок ключа, репозиторий rs-0817-data и право Contents: Read-only (код '+response.status+').');}throw Error('GitHub вернул ошибку '+response.status+'.');}
   const html=await response.text();
-  if(!/^\s*<!doctype html>/i.test(html)||!/<\/html>\s*$/i.test(html))throw new Error('GitHub вернул неполный HTML или другой формат.');
+  if(!/^\s*<!doctype html>/i.test(html)||!/<\/html>\s*$/i.test(html)||!html.includes('grimoire-library-v1'))throw Error('GitHub вернул неполный HTML или другой формат.');
+  let saved=false;
+  if(save){try{localStorage.setItem(storageKey,key);saved=true;}catch{}}
+  else removeKey();
   reader.srcdoc=html.replace(/<head(?:\s[^>]*)?>/i,match=>match+'<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; object-src \'none\'; base-uri \'none\'">');
-  gate.hidden=true;reader.hidden=false;
+  status.textContent='';gate.hidden=true;reader.hidden=false;bar.hidden=false;
+  if(save&&!saved)alert('Гримуар открыт, но браузер не разрешил запомнить ключ. При следующем входе потребуется ввести его снова.');
  }catch(error){status.textContent=error instanceof TypeError?'Не удалось подключиться к GitHub. Проверь соединение и повтори вход.':error.message;input.focus();}
- finally{key='';submit.disabled=false;submit.textContent='Открыть гримуар';}
-});
+ finally{key='';running=false;submit.disabled=false;submit.textContent='Открыть гримуар';}
+}
+form.addEventListener('submit',e=>{e.preventDefault();loadGrimoire(input.value.trim(),remember.checked);});
+document.getElementById('forget').addEventListener('click',()=>{if(!confirm('Удалить сохранённый ключ? Заметки и прогресс обучения останутся в браузере.'))return;if(!removeKey()){alert('Браузер не разрешил удалить ключ. Удали данные сайта вручную.');return;}reader.srcdoc='';reader.hidden=true;bar.hidden=true;gate.hidden=false;status.textContent='Ключ удалён.';input.focus();});
+const remembered=readKey();if(remembered)loadGrimoire(remembered,true);
 </script></body></html>
