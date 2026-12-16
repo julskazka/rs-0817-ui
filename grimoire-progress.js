@@ -39,7 +39,7 @@ window.SkazkaGrimoireProgress=(function createProgress(){
   frame.srcdoc=prepare(html,local);
   if(!store(KEY,local)&&!err)err='Браузер не смог сохранить локальную копию. Скачайте резервную копию.';
   if(!blocked)store(BASE,remote);
-  action.onclick=async()=>{try{if(blocked){update();return}if(!api.hasWriter()||authError)await api.connect();authError=false;err='';await flush()}catch(e){err=e.message;update()}};
+  action.onclick=async()=>{try{if(blocked){update();return}if(!api.hasWriter()||authError)await api.connect({replace:authError});authError=false;err='';await flush()}catch(e){err=e.message;update()}};
   backup.onclick=()=>api.backup({version:1,...local},'grimoire-unsynced-backup.json');
   reset.onclick=()=>{if(!confirm('Скачать локальную копию и открыть версию из GitHub? Локальные изменения останутся в скачанном файле.'))return;api.backup({version:1,...local},'grimoire-conflict-backup.json');local=api.clone(remote);blocked=false;err='';store(KEY,local);store(BASE,remote);nonce=crypto.randomUUID();frame.srcdoc=prepare(html,local);update()};
   update();if(dirty&&!blocked&&api.hasWriter())schedule();
