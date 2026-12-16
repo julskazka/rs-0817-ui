@@ -322,3 +322,8 @@
 [data-world="04"] .section-card .description {font-weight:500}
 [data-world="04"] .section-card .card-meta {z-index:1;background:#203934;color:#fff9ed;border-color:#d5c7a6;text-shadow:none}
 [data-world="04"] .section-card .card-arrow {z-index:1}
+
+/* Native grimoire navigation links retain the approved button styling. */
+a.nav-item,a.section-card,a.tool-chip{text-decoration:none;font:inherit;cursor:pointer;box-sizing:border-box;}
+a.tool-chip{display:inline-flex;align-items:center;justify-content:center;text-align:center;}
+a.section-card{color:inherit;}
