@@ -18,11 +18,11 @@ window.SkazkaGrimoireProgress=(function createProgress(){
   const value={posts:Object.values(mapMerge(byId(base.posts),byId(local.posts),byId(remote.posts),'материал')),personal:mapMerge(base.personal,local.personal,remote.personal,'заметка/статус'),imports:mapMerge(base.imports,local.imports,remote.imports,'импорт')};
   return {value,conflicts};
  }
- let local=empty(),remote=empty(),nonce='',frame,status,action,backup,reset,busy=false,dirty=false,blocked=false,err='',timer;
+ let local=empty(),remote=empty(),nonce='',frame,status,action,backup,reset,busy=false,dirty=false,blocked=false,err='',authError=false,timer;
  function update(){
   dirty=!api.equal(local,remote);
   status.textContent=err?'Не синхронизировано · '+err:busy?'Сохраняем в закрытый GitHub…':dirty?'Локальная копия · ожидает сохранения':'Прогресс сохранён в GitHub';
-  action.textContent=api.hasWriter()?'Сохранить сейчас':'Подключить запись';action.disabled=busy;
+  action.textContent=authError?'Заменить ключ записи':api.hasWriter()?'Сохранить сейчас':'Подключить запись';action.disabled=busy;
   backup.hidden=!dirty&&!err;reset.hidden=!blocked;
  }
  function prepare(html,value){
@@ -39,20 +39,20 @@ window.SkazkaGrimoireProgress=(function createProgress(){
   frame.srcdoc=prepare(html,local);
   if(!store(KEY,local)&&!err)err='Браузер не смог сохранить локальную копию. Скачайте резервную копию.';
   if(!blocked)store(BASE,remote);
-  action.onclick=async()=>{try{if(blocked){update();return}if(!api.hasWriter())await api.connect();err='';await flush()}catch(e){err=e.message;update()}};
+  action.onclick=async()=>{try{if(blocked){update();return}if(!api.hasWriter()||authError)await api.connect();authError=false;err='';await flush()}catch(e){err=e.message;update()}};
   backup.onclick=()=>api.backup({version:1,...local},'grimoire-unsynced-backup.json');
   reset.onclick=()=>{if(!confirm('Скачать локальную копию и открыть версию из GitHub? Локальные изменения останутся в скачанном файле.'))return;api.backup({version:1,...local},'grimoire-conflict-backup.json');local=api.clone(remote);blocked=false;err='';store(KEY,local);store(BASE,remote);nonce=crypto.randomUUID();frame.srcdoc=prepare(html,local);update()};
   update();if(dirty&&!blocked&&api.hasWriter())schedule();
  }
- function schedule(){clearTimeout(timer);if(!busy&&!blocked&&api.hasWriter())timer=setTimeout(flush,450)}
+ function schedule(){clearTimeout(timer);if(!busy&&!blocked&&!authError&&api.hasWriter())timer=setTimeout(flush,450)}
  async function flush(){
   if(!frame||busy||blocked)return;update();if(!dirty||!api.hasWriter())return;busy=true;err='';update();
   const sent=api.clone(local);
   try{const saved=await api.saveGrimoire(remote,sent);remote=normalized(saved);store(BASE,remote);store(KEY,local)}
-  catch(e){err=e.message;try{const latest=normalized(await api.read(PATH));if(!api.equal(latest,remote)){remote=latest;blocked=true;err='Прогресс изменён на другом устройстве. Скачайте черновик и откройте Гримуар заново для сверки.'}}catch{}}
+  catch(e){authError=[401,403,404].includes(e.status);err=e.message;try{const latest=normalized(await api.read(PATH));if(!api.equal(latest,remote)){remote=latest;blocked=true;err='Прогресс изменён на другом устройстве. Скачайте черновик и откройте Гримуар заново для сверки.'}}catch{}}
   finally{busy=false;update();if(dirty&&!err)schedule()}
  }
- window.addEventListener('message',e=>{if(!frame||e.source!==frame.contentWindow||e.origin!=='null'||e.data?.type!=='skazka-grimoire-progress-v1'||e.data.nonce!==nonce||!valid(e.data.value))return;local=normalized(e.data.value);if(!store(KEY,local))err='Браузер не смог сохранить локальную копию. Скачайте резервную копию.';else if(!blocked)err='';update();schedule()});
+ window.addEventListener('message',e=>{if(!frame||e.source!==frame.contentWindow||e.origin!=='null'||e.data?.type!=='skazka-grimoire-progress-v1'||e.data.nonce!==nonce||!valid(e.data.value))return;local=normalized(e.data.value);if(!store(KEY,local))err='Браузер не смог сохранить локальную копию. Скачайте резервную копию.';else if(!blocked&&!authError)err='';update();schedule()});
  window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue=''}});
  return Object.freeze({open,merge});
 })();
