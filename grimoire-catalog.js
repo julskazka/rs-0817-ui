@@ -4,6 +4,9 @@ window.SkazkaCatalog=Object.freeze({decorate:function decorate(html,catalog){
  if(!catalog||catalog.schemaVersion!==1||!catalog.channels||typeof catalog.channels!=='object')throw Error('Не удалось прочитать описания Гримуара.');
  const metadata=JSON.stringify(catalog.channels).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
  const replace=(from,to)=>{if(!html.includes(from))throw Error('Изменился формат Гримуара: '+from.slice(0,55));html=html.replace(from,()=>to)};
+ // A fragment link in an opaque srcdoc frame resolves against the parent page URL.
+ // Use a real button so opening the catalogue cannot navigate to the login page.
+ replace("<a class=\"btn primary\" href=\"#catalog\">Открыть библиотеку <span aria-hidden=\"true\">↘</span></a>","<button class=\"btn primary\" id=\"openCatalog\" type=\"button\">Открыть библиотеку <span aria-hidden=\"true\">↘</span></button>");
  replace('const seedPosts=',"const courseMetadata="+metadata+";for(const c of channels){const m=courseMetadata[c.id];if(m){c.courseDescription=m.description;c.courseTags=Array.isArray(m.tags)?m.tags:[];c.courseModules=Array.isArray(m.modules)?m.modules:[];c.courseModuleHay=c.courseModules.map(g=>[g.title,g.description,...(g.lessons||[])].join(' ')).join(' ');c.keywords=[c.keywords,c.courseDescription,...c.courseTags].join(' ')}};\nconst seedPosts=");
  replace("function stats(){",`let moduleScope=null;
 function courseDetails(c){if(!c.courseDescription)return '';return '<p class="course-description">'+esc(c.courseDescription)+'</p><div class="tags course-tags">'+(c.courseTags||[]).map(t=>'<button type="button" class="tag course-tag" data-course-tag="'+esc(t)+'">'+esc(t)+'</button>').join('')+'</div>'}
@@ -29,6 +32,6 @@ function stats(){`);
  if(b.dataset.moduleAll){moduleScope=null;topicScope='';sectionScope='';page=1;render();return}
  if(b.dataset.moduleId){const c=channel(b.dataset.moduleCourse),g=c?.courseModules?.find(x=>x.id===b.dataset.moduleId);if(!g)return;resetScope();scopeId=c.id;moduleScope={channelId:c.id,id:g.id,members:new Set(g.members||[])};tab='posts';category='Все разделы';$('q').value='';$('status').value='all';$('favorite').value='all';$('typeFilter').value='all';$('coverage').value='all';render();$('catalog').scrollIntoView({behavior:'smooth'});return}
  resetScope();tab='channels';category='Все разделы';$('q').value=b.dataset.courseTag;$('status').value='all';$('favorite').value='all';$('coverage').value='all';render();$('catalog').scrollIntoView({behavior:'smooth'})
- });render();\n</script>`);
+ });$('openCatalog').addEventListener('click',()=>{$('catalog').scrollIntoView({behavior:'smooth',block:'start'})});render();\n</script>`);
  return html;
 }});
