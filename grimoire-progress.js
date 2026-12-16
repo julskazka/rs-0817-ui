@@ -49,7 +49,7 @@ window.SkazkaGrimoireProgress=(function createProgress(){
   if(!frame||busy||blocked)return;update();if(!dirty||!api.hasWriter())return;busy=true;err='';update();
   const sent=api.clone(local);
   try{const saved=await api.saveGrimoire(remote,sent);remote=normalized(saved);store(BASE,remote);store(KEY,local)}
-  catch(e){err=e.message;try{const latest=normalized(await api.read(PATH));if(!api.equal(latest,remote)){blocked=true;err='Прогресс изменён на другом устройстве. Скачайте черновик и откройте Гримуар заново для сверки.'}}catch{}}
+  catch(e){err=e.message;try{const latest=normalized(await api.read(PATH));if(!api.equal(latest,remote)){remote=latest;blocked=true;err='Прогресс изменён на другом устройстве. Скачайте черновик и откройте Гримуар заново для сверки.'}}catch{}}
   finally{busy=false;update();if(dirty&&!err)schedule()}
  }
  window.addEventListener('message',e=>{if(!frame||e.source!==frame.contentWindow||e.origin!=='null'||e.data?.type!=='skazka-grimoire-progress-v1'||e.data.nonce!==nonce||!valid(e.data.value))return;local=normalized(e.data.value);if(!store(KEY,local))err='Браузер не смог сохранить локальную копию. Скачайте резервную копию.';else if(!blocked)err='';update();schedule()});
