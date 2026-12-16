@@ -2,16 +2,29 @@
 /* Private data only. Credentials are scoped to this browser, never sent to frames or Git. */
 window.SkazkaSync=(()=>{
  const repo='julskazka/rs-0817-data', api='https://api.github.com/repos/'+repo;
- const readKey='skazka.rs-0817-data.read-token.v1', writeKey='skazka.rs-0817-data.write-session.v1', rememberedWriteKey='skazka.rs-0817-data.write-remembered.v1';
- let memory='', chain=Promise.resolve();
+ const key='skazka.rs-0817-data.access.v2';
+ const legacyKeys=['skazka.rs-0817-data.write-remembered.v1','skazka.rs-0817-data.write-session.v1','skazka.rs-0817-data.read-token.v1'];
+ let chain=Promise.resolve(),pendingConnect=null,sessionFallback='';
  const get=(store,k)=>{try{return store.getItem(k)||''}catch{return ''}};
- const writer=()=>memory||get(sessionStorage,writeKey)||get(localStorage,rememberedWriteKey);
- const reader=()=>writer()||get(sessionStorage,readKey)||get(localStorage,readKey);
  const set=(store,k,v)=>{try{if(v)store.setItem(k,v);else store.removeItem(k);return true}catch{return false}};
- function rememberAccess(t,{write=false,remember=true}={}){if(!t)throw Error('Ключ не введён.');if(write){memory=t;set(sessionStorage,writeKey,t);const ok=set(localStorage,rememberedWriteKey,remember?t:'');return !remember||ok}set(sessionStorage,readKey,t);const ok=set(localStorage,readKey,remember?t:'');return !remember||ok}
- function forgetAll(){disconnect();set(sessionStorage,readKey,'');set(localStorage,readKey,'');}
- function isRemembered(){const t=reader();return !!t&&(writer()?get(localStorage,rememberedWriteKey)===t:get(localStorage,readKey)===t)}
- function rememberCurrent(){const t=reader();return !!t&&rememberAccess(t,{write:!!writer(),remember:true})}
+ function migrate(){if(get(localStorage,key)||get(sessionStorage,key))return;
+  for(const old of legacyKeys){const persistent=get(localStorage,old),session=get(sessionStorage,old),t=persistent||session;if(!t)continue;
+   if(persistent){if(!set(localStorage,key,t))sessionFallback=t}else if(!set(sessionStorage,key,t))sessionFallback=t;
+   if(get(localStorage,key)||get(sessionStorage,key))for(const k of legacyKeys){set(localStorage,k,'');set(sessionStorage,k,'')}
+   return
+  }
+ }
+ migrate();
+ const reader=()=>get(sessionStorage,key)||get(localStorage,key)||sessionFallback;
+ const writer=reader;
+ function rememberAccess(t,{remember=true}={}){if(!t)throw Error('Ключ не введён.');sessionFallback=t;
+  const ok=remember?set(localStorage,key,t):set(sessionStorage,key,t);
+  if(ok){set(remember?sessionStorage:localStorage,key,'');for(const k of legacyKeys){set(localStorage,k,'');set(sessionStorage,k,'')}sessionFallback=''}
+  return ok
+ }
+ function forgetAll(){sessionFallback='';for(const k of [key,...legacyKeys]){set(sessionStorage,k,'');set(localStorage,k,'')}}
+ function isRemembered(){const t=reader();return !!t&&get(localStorage,key)===t}
+ function rememberCurrent(){const t=reader();return !!t&&rememberAccess(t,{remember:true})}
  const validPath=p=>typeof p==='string'&&/^(?:index|projects|clients|cases|education|solutions|important-files|profile|inbox|archive|ideas|work-journal|tasks|materials|grimoire)\/[a-zA-Z0-9_/-]+\.(?:json|txt|md)$/.test(p)&&!p.includes('..')&&!p.includes('//');
  function path(p){if(!validPath(p))throw Error('Недопустимый путь записи');return p.split('/').map(encodeURIComponent).join('/')}
  async function req(endpoint,{method='GET',body,token=reader(),raw=false}={}){
@@ -21,17 +34,26 @@ window.SkazkaSync=(()=>{
   return raw?res.text():res.json();
  }
  async function verify(token){const r=await req('',{token});if(r.full_name!==repo||r.private!==true)throw Error('Ожидался закрытый rs-0817-data.');return r}
- function connect(){
-  return new Promise((resolve,reject)=>{
+ function connect({replace=false}={}){
+  if(!replace&&reader())return Promise.resolve(true);
+  if(pendingConnect)return pendingConnect;
+  pendingConnect=new Promise((resolve,reject)=>{
    const d=document.createElement('dialog'),f=document.createElement('form'),h=document.createElement('h2'),p=document.createElement('p'),i=document.createElement('input'),err=document.createElement('p'),save=document.createElement('button'),cancel=document.createElement('button'),a=document.createElement('a');
-   d.style.cssText='max-width:min(440px,90vw);border:1px solid #aebcaf;border-radius:12px;padding:24px;color:#283c37;background:#fffdf6';f.style.cssText='display:grid;gap:12px';h.textContent='Подключить сохранение в GitHub';p.textContent='Ключ GitHub только для rs-0817-data, Contents: Read and write. Не отправляйте его в чат.';i.type='password';i.required=true;i.autocomplete='off';i.placeholder='Ключ GitHub';i.setAttribute('aria-label','Ключ для записи');save.textContent='Подключить';save.type='submit';cancel.textContent='Отмена';cancel.type='button';a.href='https://github.com/settings/personal-access-tokens';a.target='_blank';a.rel='noopener noreferrer';a.textContent='Настройки ключей GitHub';const label=document.createElement('label'),remember=document.createElement('input');remember.type='checkbox';remember.checked=true;label.append(remember,document.createTextNode(' Запомнить на этом личном устройстве'));const note=document.createElement('small');note.textContent='При запоминании ключ записи хранится в браузере и доступен скриптам этого домена. На общем компьютере снимите галочку.';err.setAttribute('role','alert');f.append(h,p,a,i,label,note,err,save,cancel);d.append(f);document.body.append(d);
-   let done=false;const finish=(ok,e)=>{if(done)return;done=true;i.value='';d.close();d.remove();ok?resolve(true):reject(e||Error('Подключение отменено'))};
+   d.className='skazka-access-dialog';f.className='skazka-access-form';h.textContent=replace?'Заменить ключ SKAZKA':'Вход в SKAZKA';
+   p.textContent='Один ключ для всех разделов и Гримуара. Fine-grained ключ только для rs-0817-data, Contents: Read and write.';
+   i.type='password';i.required=true;i.autocomplete='off';i.placeholder='Ключ GitHub';i.setAttribute('aria-label','Ключ GitHub');
+   save.textContent='Войти';save.type='submit';cancel.textContent='Отмена';cancel.type='button';
+   a.href='https://github.com/settings/personal-access-tokens';a.target='_blank';a.rel='noopener noreferrer';a.textContent='Настройки ключей GitHub';
+   const label=document.createElement('label'),remember=document.createElement('input');remember.type='checkbox';remember.checked=true;label.className='skazka-access-remember';label.append(remember,document.createTextNode(' Запомнить на личном устройстве'));
+   const note=document.createElement('small');note.textContent='Ключ хранится в браузере и доступен скриптам этого домена. На общем компьютере снимите галочку. Никому не передавайте ключ.';
+   err.setAttribute('role','alert');err.className='skazka-access-error';f.append(h,p,a,i,label,note,err,save,cancel);d.append(f);document.body.append(d);
+   let done=false;const finish=(ok,e)=>{if(done)return;done=true;i.value='';d.close();d.remove();ok?resolve(true):reject(e||Error('Вход отменён'))};
    cancel.onclick=()=>finish(false);d.oncancel=e=>{e.preventDefault();finish(false)};
-   f.onsubmit=async e=>{e.preventDefault();save.disabled=true;err.textContent='Проверяем доступ…';try{const t=i.value.trim();await verify(t);const saved=rememberAccess(t,{write:true,remember:remember.checked});if(!saved)alert('Браузер не разрешил запомнить ключ. Он действует в текущей вкладке.');finish(true)}catch(e){err.textContent=e.message;save.disabled=false}};
-   if(reader()&&!writer()){const reuse=document.createElement('button');reuse.type='button';reuse.textContent='Использовать уже сохранённый ключ';reuse.onclick=()=>{const t=reader();if(!t)return;const saved=rememberAccess(t,{write:true,remember:remember.checked});if(!saved)alert('Браузер не разрешил запомнить ключ.');finish(true)};f.insertBefore(reuse,cancel)}d.showModal();i.focus();
-  });
+   f.onsubmit=async e=>{e.preventDefault();save.disabled=true;err.textContent='Проверяем доступ…';try{const t=i.value.trim();await verify(t);if(!rememberAccess(t,{remember:remember.checked}))alert('Браузер не разрешил запомнить ключ. Он действует до перезагрузки страницы.');finish(true)}catch(e){err.textContent=e.message;save.disabled=false}};
+   d.showModal();i.focus();
+  }).finally(()=>{pendingConnect=null});return pendingConnect
  }
- function disconnect(){memory='';set(sessionStorage,writeKey,'');set(localStorage,rememberedWriteKey,'')}
+ function disconnect(){forgetAll()}
  async function readText(p,ref='main',token=reader()){const safe=p==='grimoire/grimoire_library_clean.html'?p:path(p);return req('/contents/'+safe+'?ref='+encodeURIComponent(ref),{token,raw:true})}
  async function read(p,ref='main',token=reader()){return JSON.parse(await readText(p,ref,token))}
  const canon=v=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
