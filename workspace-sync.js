@@ -10,6 +10,8 @@ window.SkazkaSync=(()=>{
  const set=(store,k,v)=>{try{if(v)store.setItem(k,v);else store.removeItem(k);return true}catch{return false}};
  function rememberAccess(t,{write=false,remember=true}={}){if(!t)throw Error('Ключ не введён.');if(write){memory=t;set(sessionStorage,writeKey,t);const ok=set(localStorage,rememberedWriteKey,remember?t:'');return !remember||ok}set(sessionStorage,readKey,t);const ok=set(localStorage,readKey,remember?t:'');return !remember||ok}
  function forgetAll(){disconnect();set(sessionStorage,readKey,'');set(localStorage,readKey,'');}
+ function isRemembered(){const t=reader();return !!t&&(writer()?get(localStorage,rememberedWriteKey)===t:get(localStorage,readKey)===t)}
+ function rememberCurrent(){const t=reader();return !!t&&rememberAccess(t,{write:!!writer(),remember:true})}
  const validPath=p=>typeof p==='string'&&/^(?:index|projects|clients|cases|education|solutions|important-files|profile|inbox|archive|ideas|work-journal|tasks|materials|grimoire)\/[a-zA-Z0-9_/-]+\.(?:json|txt|md)$/.test(p)&&!p.includes('..')&&!p.includes('//');
  function path(p){if(!validPath(p))throw Error('Недопустимый путь записи');return p.split('/').map(encodeURIComponent).join('/')}
  async function req(endpoint,{method='GET',body,token=reader(),raw=false}={}){
@@ -74,5 +76,5 @@ window.SkazkaSync=(()=>{
   return transact(async at=>{const p='grimoire/progress.json',current=await at(p);if(!equal(current,base))throw Error('Гримуар изменён на другом устройстве. Локальная копия сохранена; откройте заново для сверки.');return {entries:equal(current,value)?[]:[{path:p,value}],value:clone(value)}},'Save private Grimoire progress');
  }
  function backup(value,name){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
- return Object.freeze({hasWriter:()=>!!writer(),hasReader:()=>!!reader(),connect,disconnect,verify,rememberAccess,forgetAll,readText,read,saveWorkspace,saveGrimoire,equal,clone,backup,id});
+ return Object.freeze({hasWriter:()=>!!writer(),hasReader:()=>!!reader(),connect,disconnect,verify,rememberAccess,rememberCurrent,isRemembered,forgetAll,readText,read,saveWorkspace,saveGrimoire,equal,clone,backup,id});
 })();
