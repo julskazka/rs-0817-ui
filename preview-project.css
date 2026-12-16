@@ -257,3 +257,6 @@
 .pj-content .pj-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:1050px){.pj-milestones{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.pj-content .pj-cards{grid-template-columns:minmax(0,1fr)}.pj-passport{grid-template-columns:minmax(0,1fr)}.pj-meta:nth-child(odd){border-right:0}.pj-meta:nth-last-child(2){border-bottom:1px solid var(--pj-line)}.pj-material-row{flex-direction:column;gap:9px}.pj-material-row .pv-actions{justify-content:flex-start}.pj-open-label{display:none}.pj-content .pv-box{padding:17px}.pj-readable,.pj-content .pv-box p{font-size:15px}}
+
+.pj-nav-group{font:600 10px/1.5 var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--pv-muted);padding:14px 9px 5px;border-top:1px solid var(--pj-line);margin-top:5px}.pj-nav-group:first-of-type{border-top:0}.pj-nav button{font-size:13px;min-height:38px}.pj-nav-title{font-weight:600}.pj-nav>.pv-caption{font-size:11px}
+@media(max-width:767px),(max-width:1366px) and (hover:none) and (pointer:coarse){.pj-nav-group{display:none}}
