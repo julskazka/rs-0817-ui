@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://api.github.com; frame-src 'self' blob: about:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer"><title>Гримуар — SKAZKA Workspace</title>
+<style>*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:#e8ede5;color:#283c37;font:16px/1.6 system-ui,sans-serif}main{min-height:100%;display:grid;place-items:center;padding:24px}section{width:min(100%,480px);padding:30px;background:#fffdf6;border:1px solid #c6cfc0;border-radius:14px}h1{font:normal 36px Georgia,serif;margin:12px 0}p{margin:12px 0}label{display:block;font-weight:600;margin:20px 0 6px}input,button{width:100%;padding:12px;font:inherit;border:1px solid #b4c0af;border-radius:8px}button{background:#24463e;color:white;cursor:pointer;margin-top:12px}button:disabled{opacity:.6;cursor:wait}a{color:#355d4d}small{display:block;color:#607169;margin-top:12px}.eyebrow{letter-spacing:.18em;font-size:12px;color:#607169}#status{color:#8f302a;min-height:1.6em;overflow-wrap:anywhere}iframe{display:block;width:100%;height:100%;border:0} [hidden]{display:none!important}</style>
+</head><body><main id="gate"><section><a href="./index.html">← SKAZKA Workspace</a><p class="eyebrow">ЛИЧНАЯ БИБЛИОТЕКА</p><h1>Гримуар</h1><p>Материалы хранятся в закрытом репозитории. Для открытия нужен ключ GitHub только для чтения.</p><form id="access"><label for="key">Ключ доступа GitHub</label><input id="key" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" required><button id="submit" type="submit">Открыть гримуар</button></form><p id="status" role="status" aria-live="polite"></p><small><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Создать ключ GitHub</a> → Only select repositories → rs-0817-data → Contents: Read-only. Ключ отправляется только в GitHub, не сохраняется в приложении и не публикуется.</small></section></main>
+<iframe id="reader" title="Гримуар знаний" hidden sandbox="allow-scripts allow-same-origin allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox"></iframe>
+<script>
+'use strict';
+const form=document.getElementById('access'), input=document.getElementById('key'), submit=document.getElementById('submit'), status=document.getElementById('status'), gate=document.getElementById('gate'), reader=document.getElementById('reader');
+form.addEventListener('submit',async e=>{
+ e.preventDefault();if(submit.disabled)return;
+ let key=input.value.trim();if(!key)return;
+ input.value='';submit.disabled=true;submit.textContent='Загружаем гримуар…';status.textContent='';
+ try {
+  const request=fetch('https://api.github.com/repos/julskazka/rs-0817-data/contents/grimoire/grimoire_library_clean.html?ref=main',{headers:{Accept:'application/vnd.github.raw+json',Authorization:'Bearer '+key},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
+  key='';
+  const response=await request;
+  if(!response.ok){if([401,403,404].includes(response.status))throw new Error('GitHub не предоставил доступ. Проверь срок ключа, репозиторий rs-0817-data и право Contents: Read-only (код '+response.status+').');throw new Error('GitHub вернул ошибку '+response.status+'.');}
+  const html=await response.text();
+  if(!/^\s*<!doctype html>/i.test(html)||!/<\/html>\s*$/i.test(html))throw new Error('GitHub вернул неполный HTML или другой формат.');
+  reader.srcdoc=html.replace(/<head(?:\s[^>]*)?>/i,match=>match+'<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; object-src \'none\'; base-uri \'none\'">');
+  gate.hidden=true;reader.hidden=false;
+ }catch(error){status.textContent=error instanceof TypeError?'Не удалось подключиться к GitHub. Проверь соединение и повтори вход.':error.message;input.focus();}
+ finally{key='';submit.disabled=false;submit.textContent='Открыть гримуар';}
+});
+</script></body></html>
