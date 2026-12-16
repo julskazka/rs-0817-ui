@@ -405,3 +405,22 @@
 .skazka-access-error{color:#8f302a;font-size:13px}
 @media(max-width:1050px){.pj-task-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.pj-task-filters input{grid-column:1/-1}.pj-task-row{grid-template-columns:20px minmax(0,1fr)}.pj-task-controls{grid-column:2;justify-content:flex-start}.pj-kanban-controls{gap:4px}}
 @media(max-width:680px){.pj-kanban,.pj-topic-grid{grid-template-columns:minmax(0,1fr)}.pj-kanban-summary{-webkit-line-clamp:2}.pj-task-row{padding:12px}.pj-topic-card{padding:15px}.pj-task-filters{grid-template-columns:minmax(0,1fr)}}
+
+.preview-page [hidden]{display:none!important}
+.pj-crumb{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font:13px/1.5 var(--sans);color:var(--pv-muted);padding:4px 0}
+.pj-crumb .pv-btn{border:0;background:transparent;padding:3px 0;min-height:0;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.pj-crumb strong{color:var(--pv-text)}
+.pj-note-section{padding:18px!important;box-shadow:none}
+.pj-note-section h2{font:600 19px/1.4 var(--sans)!important}
+.pj-collection-entry{box-shadow:none}
+.pj-task-status[data-tone="success"],.pv-record-status[data-tone="success"]{background:var(--pj-positive,#dbe8df);color:var(--pj-positive-ink,#234a35)}
+.pj-kanban{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.pj-task-group .pj-task-row,.pj-topic-material,.pj-source-card,.pj-page-row{box-shadow:none}
+.pj-content .pv-btn,.pj-content .pv-btn.primary{font-family:var(--sans);font-size:13px}
+.pj-content .pj-filters{background:var(--pj-menu);padding:12px;border:1px solid var(--pj-line);border-radius:7px}
+.pj-content .pj-filters select{max-width:100%;min-width:0}
+.pv-record-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--pv-border);padding:8px 0}
+.pv-record-row .pv-item{flex:1;min-width:180px}
+.pv-record-status{max-width:100%;min-height:36px;border:1px solid var(--pv-border);border-radius:5px;padding:7px 9px;background:var(--pv-soft);color:var(--pv-text);font:13px/1.5 var(--sans)}
+.pv-record-row>.pv-btn{min-height:36px;font-size:13px}
+@media(max-width:680px){.pj-kanban{grid-template-columns:minmax(0,1fr)}.pv-record-row .pv-item{flex-basis:100%}}
