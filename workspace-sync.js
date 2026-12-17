@@ -30,7 +30,7 @@ window.SkazkaSync=(()=>{
  async function req(endpoint,{method='GET',body,token=reader(),raw=false}={}){
   if(!token)throw Error('Подключите ключ GitHub.');
   const res=await fetch(api+endpoint,{method,headers:{Authorization:'Bearer '+token,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
-  if(!res.ok){const e=Error('GitHub: '+res.status+([401,403].includes(res.status)?' — проверьте ключ и Contents: Read and write.':res.status===409||res.status===422?' — конфликт записи, повторите после сверки.':''));e.status=res.status;throw e}
+  if(!res.ok){const explanation=res.status===401?' — ключ недействителен или срок действия истёк.':res.status===403?' — GitHub отклонил запрос. Если чтение доступно, менять ключ не требуется; проверьте право Contents: Read and write и ограничения репозитория.':res.status===409||res.status===422?' — конфликт записи, изменения не перезаписаны.':'';const e=Error('GitHub: '+res.status+explanation);e.status=res.status;throw e}
   return raw?res.text():res.json();
  }
  async function verify(token){const r=await req('',{token});if(r.full_name!==repo||r.private!==true)throw Error('Ожидался закрытый rs-0817-data.');return r}
