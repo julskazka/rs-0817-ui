@@ -490,3 +490,8 @@
 .pj-color-info .pv-btn:first-of-type{font-family:monospace;font-size:14px}
 @media(min-width:1050px){.pj-document{grid-template-columns:minmax(155px,.32fr) minmax(0,1fr);align-items:start}.pj-document-toc{position:sticky;top:0;max-height:50vh}}
 @media(max-width:767px){.preview-page.project-open .pj-crumb{gap:4px 7px}.pj-document-body{font-size:14px}.pj-reference-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Library catalog uses the existing world palette and components. */
+.pj-directory-group{min-width:0}.pj-directory-group>summary{overflow-wrap:anywhere;cursor:pointer}.pj-directory-group>.pj-page-note{margin:10px 0 0}.pj-directory-group .pj-page-row h3{overflow-wrap:anywhere}.pj-directory-group .pj-original{min-width:0}.pj-directory-group .pv-actions{flex-wrap:wrap}.pj-directory-group .pj-page-row .pj-source-meta{flex-wrap:wrap}
+
+.pj-doc-table-wrap{max-width:100%;overflow-x:auto;margin:14px 0}.pj-doc-table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.5}.pj-doc-table th,.pj-doc-table td{padding:9px 12px;text-align:left;border:1px solid var(--pj-line);vertical-align:top}.pj-doc-table th{background:var(--pj-soft);font-weight:600}

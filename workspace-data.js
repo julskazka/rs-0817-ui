@@ -3,7 +3,8 @@
 window.SkazkaData=(()=>{
  const keyName='skazka.rs-0817-data.read-token.v1', api='https://api.github.com/repos/julskazka/rs-0817-data/contents/';
  function hasKey(){return window.SkazkaSync.hasReader()}
- function allowed(path){return typeof path==='string'&&/^(?:index|projects|clients|cases|education|solutions|important-files|profile|inbox|archive|ideas|work-journal|tasks|materials|grimoire)\/[a-zA-Z0-9_/-]+\.(?:json|txt|md)$/.test(path)&&!path.includes('..')&&!path.includes('//')}
+ const validReadPath=p=>typeof p==='string'&&/^(?:index|projects|clients|cases|education|solutions|important-files|profile|inbox|archive|ideas|work-journal|tasks|materials|grimoire)\//.test(p)&&/\.(?:json|txt|md)$/i.test(p)&&!/[\\?#%\u0000-\u001f\u007f]/.test(p)&&p.split('/').every(x=>x&&x!=='.'&&x!=='..');
+ function allowed(path){return validReadPath(path)}
  async function readText(path){if(!allowed(path))throw Error('Недопустимый путь к материалу.');return window.SkazkaSync.readText(path)}
  async function json(path){const data=await window.SkazkaSync.read(path);if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Некорректный формат записи.');return data}
  async function index(){const data=await json('index/workspace.json');if(data.schemaVersion!==1||!Array.isArray(data.records)||!Array.isArray(data.clients??[]))throw Error('Неподдерживаемая версия индекса.');return data}

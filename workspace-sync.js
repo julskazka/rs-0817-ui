@@ -26,6 +26,8 @@ window.SkazkaSync=(()=>{
  function isRemembered(){const t=reader();return !!t&&get(localStorage,key)===t}
  function rememberCurrent(){const t=reader();return !!t&&rememberAccess(t,{remember:true})}
  const validPath=p=>typeof p==='string'&&/^(?:index|projects|clients|cases|education|solutions|important-files|profile|inbox|archive|ideas|work-journal|tasks|materials|grimoire)\/[a-zA-Z0-9_/-]+\.(?:json|txt|md)$/.test(p)&&!p.includes('..')&&!p.includes('//');
+ const validReadPath=p=>typeof p==='string'&&/^(?:index|projects|clients|cases|education|solutions|important-files|profile|inbox|archive|ideas|work-journal|tasks|materials|grimoire)\//.test(p)&&/\.(?:json|txt|md)$/i.test(p)&&!/[\\?#%\u0000-\u001f\u007f]/.test(p)&&p.split('/').every(x=>x&&x!=='.'&&x!=='..');
+ function readPath(p){if(!validReadPath(p))throw Error('Недопустимый путь к материалу');return p.split('/').map(encodeURIComponent).join('/')}
  function path(p){if(!validPath(p))throw Error('Недопустимый путь записи');return p.split('/').map(encodeURIComponent).join('/')}
  async function req(endpoint,{method='GET',body,token=reader(),raw=false}={}){
   if(!token)throw Error('Подключите ключ GitHub.');
@@ -54,7 +56,7 @@ window.SkazkaSync=(()=>{
   }).finally(()=>{pendingConnect=null});return pendingConnect
  }
  function disconnect(){forgetAll()}
- async function readText(p,ref='main',token=reader()){const safe=p==='grimoire/grimoire_library_clean.html'?p:path(p);return req('/contents/'+safe+'?ref='+encodeURIComponent(ref),{token,raw:true})}
+ async function readText(p,ref='main',token=reader()){const safe=p==='grimoire/grimoire_library_clean.html'?p:readPath(p);return req('/contents/'+safe+'?ref='+encodeURIComponent(ref),{token,raw:true})}
  async function read(p,ref='main',token=reader()){return JSON.parse(await readText(p,ref,token))}
  const canon=v=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
  const equal=(a,b)=>canon(a)===canon(b);
