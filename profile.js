@@ -128,6 +128,20 @@
     if(rest.length)body.append(node('h3','',first));
     body.append(node('p','pf-note',rest.length?rest.join('\n'):first))
    }
+   if(Array.isArray(r.links)){
+    const links=node('div','pv-stack');
+    for(const entry of r.links){
+     if(!entry?.title||typeof entry.url!=='string')continue;
+     let url;
+     try{url=new URL(entry.url)}catch{continue}
+     if(url.protocol!=='https:'||url.username||url.password)continue;
+     const link=node('a','',entry.title);
+     link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';
+     link.style.cssText='color:inherit;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;line-height:1.5';
+     links.append(link)
+    }
+    if(links.childElementCount)body.append(node('h3','','Ссылки и файлы'),links)
+   }
    text.replaceWith(body);
    const related=records.filter(x=>x!==r&&x.type==='profile'&&!x.archived&&!x.details?.catalogId&&x.details?.folder===r.details.folder);
    if(related.length)root.querySelector('.pv-body .pv-stack:last-child')?.append(box(node('h2','',r.details.folder),...related.map(item)))
