@@ -29,11 +29,11 @@ window.SkazkaSync=(()=>{
  const validReadPath=p=>typeof p==='string'&&/^(?:index|projects|clients|cases|education|solutions|important-files|profile|inbox|archive|ideas|work-journal|tasks|materials|grimoire)\//.test(p)&&/\.(?:json|txt|md)$/i.test(p)&&!/[\\?#%\u0000-\u001f\u007f]/.test(p)&&p.split('/').every(x=>x&&x!=='.'&&x!=='..');
  function readPath(p){if(!validReadPath(p))throw Error('Недопустимый путь к материалу');return p.split('/').map(encodeURIComponent).join('/')}
  function path(p){if(!validPath(p))throw Error('Недопустимый путь записи');return p.split('/').map(encodeURIComponent).join('/')}
- async function req(endpoint,{method='GET',body,token=reader(),raw=false}={}){
+ async function req(endpoint,{method='GET',body,token=reader(),raw=false,binary=false}={}){
   if(!token)throw Error('Подключите ключ GitHub.');
   const res=await fetch(api+endpoint,{method,headers:{Authorization:'Bearer '+token,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
   if(!res.ok){const explanation=res.status===401?' — ключ недействителен или срок действия истёк.':res.status===403?' — GitHub отклонил запрос. Если чтение доступно, менять ключ не требуется; проверьте право Contents: Read and write и ограничения репозитория.':res.status===409||res.status===422?' — конфликт записи, изменения не перезаписаны.':'';const e=Error('GitHub: '+res.status+explanation);e.status=res.status;throw e}
-  return raw?res.text():res.json();
+  return binary?res.arrayBuffer():raw?res.text():res.json();
  }
  async function verify(token){const r=await req('',{token});if(r.full_name!==repo||r.private!==true)throw Error('Ожидался закрытый rs-0817-data.');return r}
  function connect({replace=false}={}){
@@ -100,5 +100,9 @@ window.SkazkaSync=(()=>{
   return transact(async at=>{const p='grimoire/progress.json',current=await at(p);if(!equal(current,base))throw Error('Гримуар изменён на другом устройстве. Локальная копия сохранена; откройте заново для сверки.');return {entries:equal(current,value)?[]:[{path:p,value}],value:clone(value)}},'Save private Grimoire progress');
  }
  function backup(value,name){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
- return Object.freeze({hasWriter:()=>!!writer(),hasReader:()=>!!reader(),connect,disconnect,verify,rememberAccess,rememberCurrent,isRemembered,forgetAll,readText,read,saveWorkspace,saveGrimoire,equal,clone,backup,id});
+ async function readAsset(path){
+  if(typeof path!=='string'||!/^(projects|profile|solutions|cases|materials|education|important-files)\//.test(path)||/[\\?#%\x00-\x1f]/.test(path)||path.split('/').some(s=>!s||s==='.'||s==='..'))throw Error('Недопустимый путь');
+  return req('/contents/'+path.split('/').map(encodeURIComponent).join('/')+'?ref=main',{raw:true,binary:true})
+ }
+ return Object.freeze({readAsset,hasWriter:()=>!!writer(),hasReader:()=>!!reader(),connect,disconnect,verify,rememberAccess,rememberCurrent,isRemembered,forgetAll,readText,read,saveWorkspace,saveGrimoire,equal,clone,backup,id});
 })();
