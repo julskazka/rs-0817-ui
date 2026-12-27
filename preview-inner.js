@@ -16,7 +16,7 @@ const sync=window.SkazkaSync, baseline=new Map();
 let busy=false,dirty=false,saveError='',saveAuthError=false,saveTimer;
 const syncKey=(kind,id)=>kind+':'+id;
 function snapshot(){return [...clients.map(value=>({kind:'client',value})),...records.map(value=>({kind:'record',value}))].map(x=>({...x,value:sync.clone(x.value)}))}
-function changes(){return snapshot().filter(x=>!sync.equal(x.value,baseline.get(syncKey(x.kind,x.value.id)))).map(x=>({...x,base:baseline.get(syncKey(x.kind,x.value.id))||null}))}
+function changes(){const out=[];for(const [kind,list] of [['record',records],['client',clients]])for(const value of list){const base=baseline.get(syncKey(kind,value.id))||null;if(!sync.equal(value,base))out.push({kind,value:sync.clone(value),base})}return out}
 function syncStatus(){const notice=document.querySelector('.preview-notice span'),host=document.querySelector('.preview-notice');if(notice){notice.textContent=saveError?'Есть несохранённые изменения':busy?'Сохраняем изменения…':dirty?'Есть несохранённые изменения':sync.hasReader()?'Закрытая библиотека · подключена':'Вход в библиотеку';notice.title=saveError||'';notice.setAttribute('role','status')}if(host&&!host.querySelector('#syncAction')){const a=button('Повторить сохранение',async()=>{try{if(!sync.hasReader()||saveAuthError)await sync.connect({replace:saveAuthError});saveAuthError=false;saveError='';syncStatus();await flush()}catch(e){saveError=e.message;syncStatus()}});a.id='syncAction';host.append(a);const b=button('Скачать черновик',()=>sync.backup({clients,records},'skazka-unsaved.json'));b.id='syncBackup';host.append(b);const details=document.createElement('details');details.id='syncDetails';const summary=document.createElement('summary');summary.textContent='Подробнее об ошибке';const info=document.createElement('p');info.id='syncDetailsText';details.append(summary,info);host.append(details)}const a=document.querySelector('#syncAction'),b=document.querySelector('#syncBackup'),d=document.querySelector('#syncDetails');if(a){a.hidden=sync.hasReader()&&!saveError;const label=a.querySelector('span');if(label)label.textContent=!sync.hasReader()?'Войти':saveAuthError?'Повторить вход':'Повторить сохранение'}if(b)b.hidden=!dirty&&!saveError;if(d){d.hidden=!saveError;const info=d.querySelector('#syncDetailsText');if(info)info.textContent=saveError+' Существующие данные остаются на странице. Не закрывайте её до сохранения или скачайте черновик.'}}
 function markDirty(){if(dataState!=='ready')return;dirty=changes().length>0;syncStatus();if(dirty&&sync.hasWriter()&&!saveError&&!busy){clearTimeout(saveTimer);saveTimer=setTimeout(flush,250)}}
 async function flush(){if(busy||dataState!=='ready')return;const batch=changes();if(!batch.length){dirty=false;syncStatus();return}if(!sync.hasWriter()){dirty=true;syncStatus();return}busy=true;syncStatus();try{const saved=await sync.saveWorkspace(batch);for(const ch of saved){const k=syncKey(ch.kind,ch.value.id),target=(ch.kind==='client'?clients:records).find(x=>x.id===ch.value.id),sent=batch.find(x=>x.kind===ch.kind&&x.value.id===ch.value.id);baseline.set(k,sync.clone(ch.value));if(target){if(sync.equal(target,sent.value))Object.assign(target,ch.value);else for(const meta of ['schemaVersion','version','createdAt','updatedAt','rights','source'])target[meta]=ch.value[meta]}}saveError='';saveAuthError=false}catch(e){saveAuthError=e.status===401;saveError=e.message}finally{busy=false;markDirty()}}
@@ -105,7 +105,7 @@ function projectList(){
   for(const c of [null,...clients]){
    const all=c?projects.filter(x=>x.client===c.id):own;
    const groupName=c?c.title:'Мои проекты';
-   const shown=all.filter(x=>(!st.value||(x.status||'Не задан')===st.value)&&(filter(x)||filter(c||{title:groupName})||filter({title:chaptersFor(x).map(a=>a.label).join(' ')})));
+   const shown=all.filter(x=>(!st.value||(x.status||'Не задан')===st.value)&&(filter(x)||filter(c||{title:groupName})||filter({title:[...chaptersFor(x).map(a=>a.label),...Object.values(guideBook[x.id]?.review||{}),...(guideBook[x.id]?.hypotheses||[]).flat()].join(' ')})));
    if(!shown.length&&(!c||st.value||all.length||!filter(c)))continue;
    const area=node('section','sk-line'),label=node('div','sk-label'),links=node('div','sk-items');
    if(c){const b=button(groupName,()=>go('projects',c.id));b.className='sk-client';b.title='Карточка заказчика';label.append(b)}
@@ -117,9 +117,11 @@ function projectList(){
      if(r.status==='В работе')status.className='sk-active';
      b.append(title,status,icon('arrow'));
      const entry=node('div','sk-index-entry');entry.append(b);
+     const review=guideBook[r.id]?.review;
+     if(review)entry.append(node('p','dk-next',review.action));
      const sub=node('div','sk-shortcuts'),chapters=chaptersFor(r);
      const matches=state.query?chapters.filter(c=>filter({title:c.label})):[];
-     for(const c of (matches.length?matches:chapters.slice(0,2))){
+     for(const c of (matches.length?matches:chapters.slice(0,guideBook[r.id]?.hypotheses?3:2))){
        const shortcut=button(c.label,()=>jumpChapter(r,c.key));shortcut.className='sk-shortcut';sub.append(shortcut)
      }
      if(sub.children.length)entry.append(sub);links.append(entry)
@@ -176,8 +178,15 @@ function globalSearch(){const b=modal('Куда перейти?'),q=node('input'
      if(match(text,terms))direct.push({title,context,run,first:match(title,terms)});
      else if(match(text+' '+more,terms))others.push({title,context,run})
    };
-   consider(label,meta||'', [r.title,r.tags,r.notes,guideBook[r.id]?.summary].join(' '),()=>go(r.type,r.client||null,r.id));
+   consider(label,meta||'', [r.title,r.tags,r.notes,guideBook[r.id]?.summary,...Object.values(guideBook[r.id]?.review||{})].join(' '),()=>go(r.type,r.client||null,r.id));
+   const d=r.details?.dossier;
+   if(d){
+    for(const [title,detail] of d.sections)consider(title,'Распаковка · С Аней',detail,()=>go('profile',null,r.id,'partner'));
+    consider('Диалог с Аней',label,d.transcript,()=>go('profile',null,r.id,'full'));
+    consider('Все навыки',label,d.sourceProfile,()=>go('profile',null,r.id,'ability'))
+   }
    if(r.type!=='projects')continue;
+   for(const [kind,key] of [['tasks','tasks'],['questions','questions'],['ideas','ideas']])for(const x of r.space?.[kind]||[])if(!x.archived)consider(x.title,label,x.notes,()=>jumpChapter(r,key));
    const topics=r.space?.topics||[],custom=r.space?.custom||[],map=new Map(chaptersFor(r).map(x=>[x.key,x.label]));
    for(const t of [...topics,...custom]){
      const title=map.get(t.id)||t.title;

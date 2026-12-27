@@ -11,7 +11,7 @@
  const input=(label,value,fn)=>{let s=node('input','pf-find');s.type='search';s.placeholder=label;s.setAttribute('aria-label',label);s.value=value;s.oninput=()=>fn(s.value);return s};
  const choice=(label,items,value,fn)=>{let s=node('select','pf-choice');s.setAttribute('aria-label',label);for(let x of items)s.add(new Option(x,x));s.value=value;s.onchange=()=>fn(s.value);return s};
  const initial=new URLSearchParams(location.search);
- let q='',tab='Все',sort='По названию',reviews=false,compact=false,focusId=initial.get('book'),profileQuery='',folder='',profileStatus='';
+ let q='',tab='Все',sort='По полкам',reviews=false,compact=false,focusId=initial.get('book'),profileQuery='',folder='',profileStatus='';
  function openBook(r,b){focusId=b?.id;q='';reviews=false;tab='Все';go('profile',null,r.id)}
  function bookEditor(r,b){
   const list=booksOf(r);
@@ -35,52 +35,119 @@
     }
   },true)
  }
+ function ribbon(label,cls=''){
+   return node('div','dk-overline '+cls,label)
+ }
+ function anchorBar(entries){
+   const bar=node('nav','dk-anchor');bar.setAttribute('aria-label','Перейти по странице');
+   for(const [label,el] of entries){const btn=button(label,()=>{el.tabIndex=-1;el.focus({preventScroll:true});el.scrollIntoView({block:'start'})});btn.className='dk-jump';bar.append(btn)}
+   return bar
+ }
+ function dossier(r){
+  const d=r.details.dossier;
+  head(r.title,'',[button('Редактировать',()=>recordForm(r,'profile'))],[['Обо мне',()=>go('profile')],[r.title]]);
+  const page=node('div','dk-page'),intro=node('section','dk-hero'),lead=node('p','dk-intro',r.notes.split('\n\n')[0]);
+  const parts=r.notes.split(/\n\n+/).slice(1);
+  intro.append(ribbon('Профессиональный профиль'),lead);
+  const partner=node('section','dk-sheet'),work=node('section','dk-sheet'),ability=node('section','dk-sheet'),full=node('section','dk-sheet'),resources=node('section','dk-sheet');
+  function layout(section,kicker,title){section.append(ribbon(kicker),node('h2','',title))}
+  layout(partner,'01   /   Партнёрство','К чему пришли с Аней');
+  const split=node('div','dk-split');
+  function unit(box,title,copy,cls=''){
+   const el=node('article','dk-unit '+cls);el.append(node('h3','',title),node('p','',copy));box.append(el);return el
+  }
+  for(const i of [0,4]){const destination=records.find(x=>x.id===(i?'anna-networking':'anna-cooperation')&&!x.archived);const card=unit(split,...d.sections[i],i?'dk-sea':'dk-sand');if(destination)card.append(button('Перейти в проект →',()=>go('projects',destination.client,destination.id)))}
+  partner.append(split);
+  for(const i of [1,2,3,5])unit(partner,...d.sections[i],i===5?'dk-callout':'');
+  layout(work,'02   /   Профиль','Кому я помогаю и как работаю');
+  for(const line of parts){const [title,...rest]=line.split('\n');unit(work,title,rest.join('\n'))}
+  const actions=row();
+  for(const x of records.filter(x=>x.type==='cases'&&r.details.relatedIds.includes(x.id)&&!x.archived))actions.append(button(x.title,()=>go('cases',null,x.id)));
+  work.append(node('h3','','Примеры работ'),actions);
+  layout(ability,'03   /   Из переписки 20 декабря','Что я умею');
+  const msgs=d.transcript.split(/(?=^\[\d\d\.\d\d\.\d{4} \d\d:\d\d\])/m);
+  const lines=msgs.find(x=>x.includes('Что я умею')&&x.includes('> '))?.split('\n').slice(1)||[];
+  const topics=[];let part,ul;
+  for(const raw of lines){
+   const line=raw.replace(/^>\s?/,'').replace(/\\/g,'').trim();if(!line)continue;
+   if(/^(Мини-приложения в Telegram|Чат-боты и воронки|Посадочные страницы и сайты$|GetCourse$|Разработка индивидуальных цифровых решений|Искусственный интеллект$|Визуальная упаковка$|4\. В чём моя сильная сторона)/i.test(line)){
+    part=node('article','dk-unit');const title=line.replace(/^4\.\s*/,'');part.append(node('h3','',title));ability.append(part);topics.push([title,part]);ul=null;continue
+   }
+   if(!part)part=ability;
+   if(line.startsWith('- ')){if(!ul){ul=node('ul','dk-bullets');part.append(ul)}ul.append(node('li','',line.slice(2)))}
+   else{ul=null;part.append(node('p','',line))}
+  }
+  const nav=node('div','dk-tags');for(const [title,el] of topics){const b=button(title,()=>el.scrollIntoView({block:'start'}));nav.append(b)}
+  ability.querySelector('h2').after(nav);
+  layout(full,'04   /   Первоисточник','Весь сохранённый диалог с Аней');
+  const find=input('Поиск по переписке','',v=>{for(const child of thread.children)child.hidden=!match(child.textContent,v)});
+  const thread=node('div','dk-thread');
+  for(const msg of msgs){
+   const m=msg.match(/^\[([^\]]+)\]\s*([^:\n]+):\s*([\s\S]*)$/),el=node('article','dk-message');
+   if(m)el.append(node('small','',m[1]+'  ·  '+m[2]));
+   const value=(m?.[3]||msg).replace(/\\/g,'').replace(/^> ?/gm,'').trim();
+   el.append(node('p','',value));thread.append(el)
+  }
+  full.append(find,thread);
+  layout(resources,'05   /   Материалы','Дополнения и источники');
+  for(const [title,txt] of [['Распаковка и второй продукт',d.context],['Профессиональные решения',d.sourceNotes],['Изначальный профиль',d.sourceProfile]]){
+   const e=node('article','dk-unit');e.append(node('h3','',title),window.SkazkaDocument(txt));resources.append(e)
+  }
+  for(const x of (r.links||[]).slice(4))if(/^https:\/\//.test(x.url)){let a=node('a','dk-source',x.title);a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';resources.append(a)}
+  for(const x of records.filter(x=>x.type==='projects'&&r.details.relatedIds.includes(x.id)&&!x.archived))resources.append(button(x.title,()=>go(x.type,x.client,x.id)));
+  resources.append(button('В архив',async()=>{if(!await requireWriter())return;r.archived=true;go('archive');markDirty()}));
+  page.append(intro,anchorBar([['С Аней',partner],['Профиль',work],['Все навыки',ability],['Весь диалог',full],['Источники',resources]]),partner,work,ability,full,resources);
+  root.append(page);
+  const target=({partner,work,ability,full,resources})[state.chapter];if(target?.scrollIntoView)setTimeout(()=>target.scrollIntoView({block:'start'}),0)
+ }
  function catalog(r){
   const list=booksOf(r);
-  head(r.title,'Поиск по названию, автору, героям и впечатлениям.',[button('Добавить книгу',()=>bookEditor(r),{primary:true,icon:'plus'})],[['Обо мне',()=>go('profile')],['Книги']]);
-  const tabs=row(), grid=node('div','pf-grid'), count=node('p','pf-count'), filters=row(), search=input('Найти книгу или героя',q,v=>{q=v;draw()});
+  head(r.title,'',[button('Добавить книгу',()=>bookEditor(r),{icon:'plus'})],[['Обо мне',()=>go('profile')],['Книги']]);
+  const tabs=node('div','dk-shelves'),grid=node('div','dk-shelf'),count=node('p','dk-count'),search=input('Название, автор, герой, тег или впечатление',q,v=>{q=v;draw()});
   count.setAttribute('aria-live','polite');
-  const sortBy=choice('Сортировка',['По названию','По автору','По полкам'],sort,v=>{sort=v;draw()});
-  const mode=button('',()=>{compact=!compact;draw()}), rev=button('С отзывом',()=>{reviews=!reviews;draw()});
-  const reset=()=>{reviews=false;tab='Все';q=search.value='';draw();search.focus()};
-  filters.append(search,sortBy,rev,mode,button('Сбросить',reset));
-  const controls=box(tabs,filters,count);controls.classList.add('pf-controls');root.append(controls,grid);
+  const sortBy=choice('Сортировка',['По полкам','По названию','По автору'],sort,v=>{sort=v;draw()});
+  const rev=button('С отзывом',()=>{reviews=!reviews;draw()});
+  const reset=()=>{reviews=false;tab='Все';q=search.value='';sort=sortBy.value='По полкам';draw();search.focus()};
+  const controls=node('div','dk-books-tools'),chips=node('div','dk-tags');
+  controls.append(tabs,row(search,sortBy,rev,button('Сбросить',reset)),chips,count);root.append(controls,grid);
   for(const t of ['Все',...statuses]){
    const n=list.filter(b=>t==='Все'||t===b.status).length;
-   tabs.append(button(t+' · '+n,()=>{tab=t;draw()}))
+   const el=button(t+'  '+n,()=>{tab=t;draw()});el.className='dk-shelftab';tabs.append(el)
   }
+  const tags=[...new Set(list.flatMap(b=>(b.tags||'').split(',').map(t=>t.trim()).filter(Boolean)))];
+  for(const t of tags){const el=button(t,()=>{q=search.value=q===t?'':t;tab='Все';draw()});el.className='dk-tag';chips.append(el)}
   function draw(){
-   grid.replaceChildren();grid.classList.toggle('tight',compact);
+   grid.replaceChildren();
    [...tabs.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(['Все',...statuses][i]===tab)));
-   mode.querySelector('span').textContent=compact?'Карточки':'Только названия';
+   [...chips.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(tags[i]===q)));
    rev.setAttribute('aria-pressed',String(reviews));
-   let rows=list.filter(b=>(tab==='Все'||b.status===tab)&&(!reviews||hasReview(b))&&match(textOf(b),q));
+   const rows=list.filter(b=>(tab==='Все'||b.status===tab)&&(!reviews||hasReview(b))&&match(textOf(b),q));
+
    rows.sort((a,b)=>(sort==='По автору'?(a.author||'яяя').localeCompare(b.author||'яяя','ru'):sort==='По полкам'?statuses.indexOf(a.status)-statuses.indexOf(b.status):0)||a.title.localeCompare(b.title,'ru'));
-   count.textContent='Показано '+rows.length+' из '+list.length;
-   if(!rows.length)grid.append(box(empty('Ничего не нашлось. Попробуй часть имени или сбрось фильтры.'),button('Показать все книги',reset)));
-   for(let b of rows){
-    let card=node('article','pf-book'), flag=node('span','pf-flag',b.status);
-    card.dataset.shelf=statuses.indexOf(b.status);
-    const title=node('button','pf-title',b.title);
-    title.type='button';title.onclick=()=>{extra.open=!extra.open;title.setAttribute('aria-expanded',String(extra.open))};
-    const extra=node('details','pf-extra');extra.append(node('summary','','Подробнее'));
-    extra.ontoggle=()=>title.setAttribute('aria-expanded',String(extra.open));
-    card.append(flag,title);
-    if(b.author)card.append(node('p','pf-author',b.author));
-    if(b.note)card.append(node('p','pf-note',b.note));
-    const tags=row();
-    for(let tag of (b.tags||'').split(',').map(t=>t.trim()).filter(Boolean)){
-      let chip=button(tag,()=>{q=search.value=tag;tab='Все';reviews=false;draw();search.focus();controls.scrollIntoView({block:'center'})});chip.classList.add('pf-chip');tags.append(chip)
-    }
-    if(tags.childNodes.length)card.append(tags);
-    for(let [k,v] of [['Другие написания',b.aliases],['Герои',b.heroes],['Источник',b.source]])if(v)extra.append(node('p','pf-info',k+' · '+v));
+   count.textContent='Найдено '+rows.length+' из '+list.length;
+   if(!rows.length)grid.append(box(empty('Совпадений нет. Попробуй часть имени или сбрось фильтры.'),button('Показать все книги',reset)));
+   let last=null;
+   for(const b of rows){
+    if(sort==='По полкам'&&last!==b.status){last=b.status;grid.append(node('h2','dk-shelf-heading',last+' · '+rows.filter(t=>t.status===last).length))}
+    const line=node('article','dk-book');line.dataset.shelf=statuses.indexOf(b.status);if(sort==='По полкам')line.classList.add('dk-grouped');
+    const top=node('button','dk-book-line');top.type='button';
+    const meta=node('span','dk-book-info');meta.append(node('strong','',b.title));
+    if(b.author||b.aliases)meta.append(node('small','',[b.author,b.aliases].filter(Boolean).join(' · ')));
+    const copy=node('span','dk-book-copy');copy.append(meta);
+    if(b.note)copy.append(node('span','dk-book-note',b.note));
+    if(b.heroes)copy.append(node('small','','Герои · '+b.heroes));
+    if(b.tags)copy.append(node('small','dk-keywords',b.tags));
+    const spine=node('span','dk-spine');spine.setAttribute('aria-hidden','true');
+    top.append(spine,copy,node('span','dk-book-status',b.status),node('span','dk-toggle','+'));
+    const extra=node('div','dk-book-detail');extra.hidden=true;
+    const show=v=>{extra.hidden=!v;top.setAttribute('aria-expanded',String(v));top.lastChild.textContent=v?'−':'+'};
+    show(false);top.onclick=()=>show(extra.hidden);
+    if(b.source)extra.append(node('small','','Источник · '+b.source));
     if(b.spoiler){const sp=node('details','pf-spoil');sp.append(node('summary','','Показать спойлер'),node('p','pf-note',b.spoiler));extra.append(sp)}
-    const lookup=node('a','pv-btn','Искать в Яндексе ↗');
-    lookup.href='https://yandex.ru/search/?text='+encodeURIComponent('«'+b.title+'» '+b.author+' книга');
-    lookup.target='_blank';lookup.rel='noopener noreferrer';lookup.referrerPolicy='no-referrer';
+    const lookup=node('a','pv-btn','Искать в Яндексе ↗');lookup.href='https://yandex.ru/search/?text='+encodeURIComponent('«'+b.title+'» '+(b.author||'')+' книга');lookup.target='_blank';lookup.rel='noopener noreferrer';
     extra.append(row(button('Изменить книгу',()=>bookEditor(r,b)),lookup));
-    card.append(extra);grid.append(card);
-    if(focusId===b.id){extra.open=true;card.classList.add('picked');focusId=null;requestAnimationFrame(()=>card.scrollIntoView({block:'center'}))}
+    line.append(top,extra);grid.append(line);
+    if(focusId===b.id){show(true);focusId=null;requestAnimationFrame(()=>line.scrollIntoView({block:'center'}))}
    }
   }
   draw()
@@ -115,6 +182,14 @@
           link(title,()=>booksOf(r)?openBook(r):go('profile',null,r.id),booksOf(r)?String(booksOf(r).length):'')
         }
         if(r===hero&&!profileStatus){
+          if(r.details?.dossier){
+            const jumps=node('div','sk-shortcuts');
+            for(const [label,key] of [['С Аней','partner'],['Навыки','ability'],['Переписка','full']]){
+             if(profileQuery&&!match(label,profileQuery))continue;
+             const dest=button(label,()=>go('profile',null,r.id,key));dest.className='sk-shortcut';jumps.append(dest)
+            }
+            if(jumps.children.length)links.append(jumps)
+          }
           const cases=records.filter(x=>x.type==='cases'&&!x.archived&&hero.details?.relatedIds?.includes(x.id));
           if(cases.length&&(!profileQuery||match('Мои кейсы '+cases.map(x=>x.title).join(' '),profileQuery)))link('Мои кейсы',()=>go('cases'),String(cases.length))
         }
@@ -132,6 +207,7 @@
    if(r.details?.catalogId){const target=records.find(x=>x.id===r.details.catalogId&&!x.archived);if(target){if(prior!==r.id){reviews=true;tab='Все';q=''}prior=r.id;return catalog(target)}}
    prior=r.id;
    if(booksOf(r))return catalog(r);
+   if(r.details?.dossier)return dossier(r);
    oldDetail(r);
    const text=root.querySelector('.pv-note');
    if(!text||(!r.details?.folder&&r.type==='profile'))return;

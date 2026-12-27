@@ -104,5 +104,5 @@ window.SkazkaSync=(()=>{
   if(typeof path!=='string'||!/^(projects|profile|solutions|cases|materials|education|important-files)\//.test(path)||/[\\?#%\x00-\x1f]/.test(path)||path.split('/').some(s=>!s||s==='.'||s==='..'))throw Error('Недопустимый путь');
   return req('/contents/'+path.split('/').map(encodeURIComponent).join('/')+'?ref=main',{raw:true,binary:true})
  }
- return Object.freeze({readAsset,hasWriter:()=>!!writer(),hasReader:()=>!!reader(),connect,disconnect,verify,rememberAccess,rememberCurrent,isRemembered,forgetAll,readText,read,saveWorkspace,saveGrimoire,equal,clone,backup,id});
+ return Object.freeze({fileIndex:()=>req('/git/trees/main?recursive=1'),readAsset,hasWriter:()=>!!writer(),hasReader:()=>!!reader(),connect,disconnect,verify,rememberAccess,rememberCurrent,isRemembered,forgetAll,readText,read,saveWorkspace,saveGrimoire,equal,clone,backup,id});
 })();

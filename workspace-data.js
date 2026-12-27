@@ -8,6 +8,35 @@ window.SkazkaData=(()=>{
  async function readText(path){if(!allowed(path))throw Error('Недопустимый путь к материалу.');return window.SkazkaSync.readText(path)}
  async function json(path){const data=await window.SkazkaSync.read(path);if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Некорректный формат записи.');return data}
  async function index(){const data=await json('index/workspace.json');if(data.schemaVersion!==1||!Array.isArray(data.records)||!Array.isArray(data.clients??[]))throw Error('Неподдерживаемая версия индекса.');return data}
- async function load(){const ix=await index();const clients=await Promise.all((ix.clients||[]).map(async entry=>{const c=await json(entry.path);if(c.id!==entry.id||typeof c.title!=='string')throw Error('Некорректная карточка заказчика.');return c}));const records=await Promise.all(ix.records.map(async entry=>{const r=await json(entry.path);if(r.id!==entry.id||r.type!==entry.type||typeof r.title!=='string'||(r.type==='projects'&&r.client&&!clients.some(c=>c.id===r.client)))throw Error('Некорректная карточка проекта.');return r}));return {index:ix,clients,records}}
+ async function fullLoad(){const ix=await index();const clients=await Promise.all((ix.clients||[]).map(async entry=>{const c=await json(entry.path);if(c.id!==entry.id||typeof c.title!=='string')throw Error('Некорректная карточка заказчика.');return c}));const records=await Promise.all(ix.records.map(async entry=>{const r=await json(entry.path);if(r.id!==entry.id||r.type!==entry.type||typeof r.title!=='string'||(r.type==='projects'&&r.client&&!clients.some(c=>c.id===r.client)))throw Error('Некорректная карточка проекта.');return r}));return {index:ix,clients,records}}
+ async function load(){
+   const api=window.SkazkaSync;
+   if(!api.fileIndex||!window.fflate)return fullLoad();
+   let paths,stored;
+   try{
+     const [tree,pack]=await Promise.all([api.fileIndex(),api.read('index/quick5.json')]);
+     if(tree.truncated||pack.v!==1)throw Error('Неполная опись');
+     paths=new Map(tree.tree.filter(x=>x.type==='blob').map(x=>[x.path,x.sha]));
+     const encoded=atob(pack.data),zip=Uint8Array.from(encoded,x=>x.charCodeAt(0));
+     const rows=JSON.parse(new TextDecoder().decode(window.fflate.gunzipSync(zip)));
+     stored=new Map(rows.map(([path,sha,value])=>[path,{sha,value}]));
+   }catch{return fullLoad()}
+   const one=async path=>{
+     if(!allowed(path))throw Error('Путь вне библиотеки');
+     const found=stored.get(path);
+     if(found&&found.sha&&found.sha===paths.get(path))return found.value;
+     return json(path)
+   };
+   const ix=await one('index/workspace.json');
+   if(ix.schemaVersion!==1||!Array.isArray(ix.records)||!Array.isArray(ix.clients))return fullLoad();
+   const readList=arr=>Promise.all(arr.map(async item=>{
+     const x=await one(item.path);
+     if(x.id!==item.id||typeof x.title!=='string'||(item.type&&x.type!==item.type))throw Error('Проверьте запись '+item.id);
+     return x
+   }));
+   const [clients,records]=await Promise.all([readList(ix.clients),readList(ix.records)]);
+   if(records.some(x=>x.type==='projects'&&x.client&&!clients.some(c=>c.id===x.client)))throw Error('Не найден заказчик');
+   return {index:ix,clients,records}
+ }
  return Object.freeze({hasKey,index,load,readText});
 })();
