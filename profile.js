@@ -63,7 +63,7 @@
   for(const line of parts){const [title,...rest]=line.split('\n');unit(work,title,rest.join('\n'))}
   const actions=row();
   for(const x of records.filter(x=>x.type==='cases'&&r.details.relatedIds.includes(x.id)&&!x.archived))actions.append(button(x.title,()=>go('cases',null,x.id)));
-  work.append(node('h3','','Примеры работ'),actions);
+  work.append(node('h3','','Примеры работ'),actions);collectionBook.cross('profile',work);
   layout(ability,'03   /   Из переписки 20 декабря','Что я умею');
   const msgs=d.transcript.split(/(?=^\[\d\d\.\d\d\.\d{4} \d\d:\d\d\])/m);
   const lines=msgs.find(x=>x.includes('Что я умею')&&x.includes('> '))?.split('\n').slice(1)||[];
@@ -182,6 +182,7 @@
           link(title,()=>booksOf(r)?openBook(r):go('profile',null,r.id),booksOf(r)?String(booksOf(r).length):'')
         }
         if(r===hero&&!profileStatus){
+          collectionBook.cross('profile',links,profileQuery);
           if(desk.priceProject&&(!profileQuery||match('Мои прайсы цены Аня стоимость PDF тарифы',profileQuery)))link('Мои прайсы',atlas.goPrices,'3 аудитории · 6 PDF');
           if(r.details?.dossier){
             const jumps=node('div','sk-shortcuts');
@@ -301,8 +302,8 @@
    const related=records.filter(x=>x!==r&&x.type==='profile'&&!x.archived&&!x.details?.catalogId&&x.details?.folder===r.details.folder);
    if(related.length)root.querySelector('.pv-body .pv-stack:last-child')?.append(box(node('h2','',r.details.folder),...related.map(item)))
  };
- globalSearch=function(){
-  oldSearch();const s=formBody.querySelector('input'),list=formBody.querySelector('.pv-list');if(!s||!list)return;
+ globalSearch=function(initial=''){
+  oldSearch(initial);const s=formBody.querySelector('input'),list=formBody.querySelector('.pv-list');if(!s||!list)return;
   s.placeholder='Проект, раздел, документ или книга';
   s.addEventListener('input',()=>{
     if(!s.value.trim())return;
