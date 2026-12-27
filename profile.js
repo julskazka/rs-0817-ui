@@ -90,18 +90,40 @@
   const rows=records.filter(r=>!r.archived&&r.type==='profile'&&!r.details?.catalogId);
   const group=r=>r.details?.folder||'Другие записи';
   const groups=[...new Set(rows.map(group))],books=rows.find(booksOf);
-  head('Обо мне','Личные записи по темам',[...(books?[button(books.title,()=>openBook(books),{primary:true,icon:'book'})]:[]),button('Добавить',()=>recordForm(null,'profile'))]);
+  head('Обо мне','',[button('Добавить',()=>recordForm(null,'profile'))]);
   const list=node('div','pf-sections'),s=input('Поиск по всем записям и книгам',profileQuery,v=>{profileQuery=v;draw()});
   const groupSelect=choice('Направление',['Все разделы',...groups],folder||'Все разделы',v=>{folder=v==='Все разделы'?'':v;draw()});
   const status=choice('Статус',['Все статусы',...new Set(rows.map(r=>r.status||'Не задан'))],profileStatus||'Все статусы',v=>{profileStatus=v==='Все статусы'?'':v;draw()});
-  root.append(box(row(s,groupSelect,status,button('Сбросить',()=>{profileQuery=folder=profileStatus='';render()}))),list);
+  const hero=rows.find(r=>r.id==='ya-self-experience');
+  const home=hero&&!folder&&!profileQuery&&!profileStatus;
+  if(home){
+    const cover=box(node('small','pf-label','Профессиональный профиль'),node('h2','',hero.title.split(' · ')[0]),node('p','',hero.notes.split('\n')[0]));
+    cover.classList.add('pf-cover');
+    const links=row(button('Мой опыт и навыки',()=>go('profile',null,hero.id),{primary:true}));
+    const cases=records.filter(x=>x.type==='cases'&&!x.archived&&hero.details?.relatedIds?.includes(x.id));
+    if(cases.length)links.append(button('Мои кейсы · '+cases.length,()=>go('cases')));
+    if(books)links.append(button('Мои книги',()=>openBook(books)));
+    cover.append(links);root.append(cover);
+  }
+  const filters=node('details','pv-box pf-tools');filters.open=!home;
+  filters.append(node('summary','','Найти запись или книгу'),row(s,groupSelect,status,button('Сбросить',()=>{profileQuery=folder=profileStatus='';render()})));
+  root.append(filters,list);
   function draw(){
     list.replaceChildren();
+    if(home)root.querySelector('.pf-cover').hidden=!!(profileQuery||profileStatus||folder);
     for(let g of groups){
       if(folder&&folder!==g)continue;
-      const section=box(node('h2','',g));
+      const compact=home&&!profileQuery&&!profileStatus&&!folder;
+      const section=compact?node('details','pv-box pf-chapter'):box(node('h2','',g));
+      if(compact){
+        const entries=rows.filter(x=>group(x)===g&&x!==hero);
+        const summary=node('summary','',g);
+        summary.append(node('small','',entries.map(x=>x.title.split(' · ').pop()).join('  ·  ')));
+        section.append(summary)
+      }
       for(let r of rows.filter(x=>group(x)===g&&(!profileStatus||(x.status||'Не задан')===profileStatus))){
-        if(!profileQuery||match([g,r.title,r.notes].join(' '),profileQuery)){
+        if(compact&&r===hero)continue;
+        if(!profileQuery||match([g,r.title,r.notes,...(r.links||[]).map(x=>x.title)].join(' '),profileQuery)){
           let el=item(r);el.querySelector('small').textContent=booksOf(r)?booksOf(r).length+' книг · открыть каталог':r.notes?.split('\n')[0]||r.status;
           section.append(el);if(!booksOf(r))section.append(recordStatus(r,draw))
         }
@@ -115,16 +137,27 @@
  };
  let prior='';
  detail=function(r){
-   if(r.type!=='profile'||r.archived)return oldDetail(r);
+   if((r.type!=='profile'&&r.type!=='cases')||r.archived)return oldDetail(r);
    if(r.details?.catalogId){const target=records.find(x=>x.id===r.details.catalogId&&!x.archived);if(target){if(prior!==r.id){reviews=true;tab='Все';q=''}prior=r.id;return catalog(target)}}
    prior=r.id;
    if(booksOf(r))return catalog(r);
    oldDetail(r);
    const text=root.querySelector('.pv-note');
-   if(!text||!r.details?.folder)return;
+   if(!text||(!r.details?.folder&&r.type!=='cases'))return;
    let body=node('div','pf-article');
-   for(const part of r.notes.split(/\n\n+/)){
+   const connected=records.filter(x=>!x.archived&&r.details?.relatedIds?.includes(x.id));
+   const examples=connected.filter(x=>x.type==='cases');
+   if(examples.length){
+     const picks=node('details','pf-chapter');picks.append(node('summary','','Примеры работ · '+examples.length));
+     for(const x of examples)picks.append(button(x.title,()=>go('cases',null,x.id)));
+     body.append(picks)
+   }
+   for(const part of (r.notes||'').split(/\n\n+/)){
     const [first,...rest]=part.split('\n');
+    if(rest.length&&examples.length){
+      const partBox=node('details','pf-chapter');
+      partBox.append(node('summary','',first),node('p','pf-note',rest.join('\n')));body.append(partBox);continue
+    }
     if(rest.length)body.append(node('h3','',first));
     body.append(node('p','pf-note',rest.length?rest.join('\n'):first))
    }
@@ -142,7 +175,9 @@
     }
     if(links.childElementCount)body.append(node('h3','','Ссылки и файлы'),links)
    }
+   for(const x of connected.filter(x=>x.type!=='cases'))body.append(button(x.title,()=>go(x.type,null,x.id)));
    text.replaceWith(body);
+   if(r.type==='cases')return;
    const related=records.filter(x=>x!==r&&x.type==='profile'&&!x.archived&&!x.details?.catalogId&&x.details?.folder===r.details.folder);
    if(related.length)root.querySelector('.pv-body .pv-stack:last-child')?.append(box(node('h2','',r.details.folder),...related.map(item)))
  };

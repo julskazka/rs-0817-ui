@@ -25,3 +25,19 @@
 .tight .pf-book:not(:has(details[open]))>:is(.pf-note,.pf-line,.pf-extra){display:none}
 @media(max-width:600px){.pf-controls.pv-box{padding:12px}.pf-controls .pv-btn{padding:9px 10px}.pf-controls .pf-line:first-child .pv-btn{flex:1 1 auto}.pf-choice{flex:1 1 auto}.pf-grid,.pf-sections{gap:12px}.pf-find{flex-basis:100%}.pf-title{font-size:21px}}
 .pf-extra a.pv-btn{text-decoration:none}.pf-sections .pv-record-status{max-width:100%;justify-self:end;margin-top:-8px}.pf-article .pf-note{font-size:16px;color:var(--pv-text);line-height:1.6}.pf-grid .pf-line:empty{display:none}
+
+.pv-box.pf-cover{background:linear-gradient(112deg,var(--pv-surface) 40%,var(--pv-soft));padding:clamp(22px,4vw,48px);border-inline-start:4px solid var(--pv-border);display:grid;gap:16px}
+.pv-box.pf-cover h2{font:normal clamp(30px,4vw,52px)/1.08 Georgia,serif;margin:0}
+.pf-cover p{max-width:62ch;line-height:1.6;margin:0;font-size:17px}
+.pf-label{letter-spacing:.14em;text-transform:uppercase;color:var(--pv-muted);font-size:11px}
+.pf-sections{align-items:start}
+.pf-sections>.pf-chapter{display:block}
+.pf-chapter summary,.pf-tools summary{cursor:pointer;line-height:1.45;padding:8px 0;color:var(--pv-text);overflow-wrap:anywhere}
+.pf-chapter summary{font:normal 21px/1.35 Georgia,serif}
+.pf-chapter summary small{display:block;font:14px/1.6 var(--sans);color:var(--pv-muted);margin-top:9px}
+.pf-chapter[open]>summary small{display:none}
+.pf-chapter>*+*,.pf-tools[open]>.pf-line{margin-top:12px}
+.pf-article .pf-chapter{border-bottom:1px solid var(--pv-border);padding:6px 0}
+.pf-chapter button{max-width:100%;margin-right:6px;white-space:normal;overflow-wrap:anywhere}
+
+.pf-cover[hidden]{display:none!important}
