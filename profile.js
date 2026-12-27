@@ -137,13 +137,13 @@
  };
  let prior='';
  detail=function(r){
-   if((r.type!=='profile'&&r.type!=='cases')||r.archived)return oldDetail(r);
+   if((r.type!=='profile'&&r.type!=='cases'&&r.type!=='solutions')||r.archived)return oldDetail(r);
    if(r.details?.catalogId){const target=records.find(x=>x.id===r.details.catalogId&&!x.archived);if(target){if(prior!==r.id){reviews=true;tab='Все';q=''}prior=r.id;return catalog(target)}}
    prior=r.id;
    if(booksOf(r))return catalog(r);
    oldDetail(r);
    const text=root.querySelector('.pv-note');
-   if(!text||(!r.details?.folder&&r.type!=='cases'))return;
+   if(!text||(!r.details?.folder&&r.type==='profile'))return;
    let body=node('div','pf-article');
    const connected=records.filter(x=>!x.archived&&r.details?.relatedIds?.includes(x.id));
    const examples=connected.filter(x=>x.type==='cases');
@@ -161,14 +161,56 @@
     if(rest.length)body.append(node('h3','',first));
     body.append(node('p','pf-note',rest.length?rest.join('\n'):first))
    }
+   if(r.type==='solutions'&&Array.isArray(r.details?.folders)){
+     const list=node('div','pv-stack');
+     const search=input('Найти папку или материал','',drawFolders);
+     const only=node('input');only.type='checkbox';
+     const label=node('label','pf-line');label.append(only,'Пока без материалов');
+     only.onchange=()=>drawFolders(search.value);
+     function drawFolders(q=''){
+       list.replaceChildren();
+       r.details.folders.forEach((f,i)=>{
+         const items=records.filter(x=>!x.archived&&f.relatedIds.includes(x.id));
+         if((only.checked&&items.length)||(q&&!match([f.title,f.note,...items.map(x=>x.title)].join(' '),q)))return;
+         const section=node('details','pf-chapter'),summary=node('summary','',String(i+1).padStart(2,'0')+'   '+f.title);
+         summary.append(node('small','',items.length?'По теме в Сказке · '+items.length:'Только название'));
+         section.append(summary);
+         if(f.note)section.append(node('p','pf-note',f.note));
+         if(!items.length)section.append(node('p','pf-note','Переписки в эту папку пока не загружены.'));
+         for(const x of items)section.append(button(x.title,()=>go(x.type,null,x.id)));
+         section.open=!!q;list.append(section)
+       });
+       if(!list.children.length)list.append(empty('Совпадений нет'))
+     }
+     body.append(row(search,label),list);drawFolders()
+   }
+   const saved=r.details?.savedText;
+   if(r.type==='solutions'&&saved?.path?.startsWith('solutions/resources/')){
+     const holder=node('div','pv-stack');
+     const show=button(saved.title,async()=>{
+       show.disabled=true;
+       try{
+         const value=await window.SkazkaData.readText(saved.path);
+         if(typeof value!=='string'||!value.trim())throw Error();
+         const chapter=node('details','pf-chapter');chapter.open=true;
+         chapter.append(node('summary','',saved.title),node('p','pv-note',value));
+         const download=button('Скачать инструкцию',()=>{
+           const a=node('a');a.href=URL.createObjectURL(new Blob([value],{type:'text/markdown;charset=utf-8'}));
+           a.download='lesson-notes.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+         });
+         holder.replaceChildren(download,chapter)
+       }catch{show.disabled=false;holder.replaceChildren(show,node('p','pf-note','Не удалось открыть файл. Проверь подключение к базе.'))}
+     });
+     holder.append(show);body.append(holder)
+   }
    if(Array.isArray(r.links)){
     const links=node('div','pv-stack');
-    for(const entry of r.links){
+    for(const entry of [...r.links,...(r.type==='solutions'&&Array.isArray(r.details?.tools)?r.details.tools:[])]){
      if(!entry?.title||typeof entry.url!=='string')continue;
      let url;
      try{url=new URL(entry.url)}catch{continue}
      if(url.protocol!=='https:'||url.username||url.password)continue;
-     const link=node('a','',entry.title);
+     const link=node('a','',entry.name?entry.title+(entry.name==='skazka-app-studio'?' · восстановление':' · ZIP'):entry.title);
      link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';
      link.style.cssText='color:inherit;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;line-height:1.5';
      links.append(link)
@@ -177,7 +219,7 @@
    }
    for(const x of connected.filter(x=>x.type!=='cases'))body.append(button(x.title,()=>go(x.type,null,x.id)));
    text.replaceWith(body);
-   if(r.type==='cases')return;
+   if(r.type!=='profile')return;
    const related=records.filter(x=>x!==r&&x.type==='profile'&&!x.archived&&!x.details?.catalogId&&x.details?.folder===r.details.folder);
    if(related.length)root.querySelector('.pv-body .pv-stack:last-child')?.append(box(node('h2','',r.details.folder),...related.map(item)))
  };
