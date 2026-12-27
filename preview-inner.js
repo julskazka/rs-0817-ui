@@ -43,7 +43,50 @@ function recordListRow(r,refresh){const e=node('div','pv-record-row');e.append(i
 
 function recordForm(r,type=state.section,client=state.client){const isProject=type==='projects';let fields=[field('title','Название',r?.title,false,true),field('notes','Описание, заметки, ссылки',r?.notes,true)];if(type==='tasks')fields.push({name:'status',label:'Статус',value:r?.status??'Не начали',options:recordStates(r||{type}).map(x=>[x,x])},field('due','Срок (ГГГГ-ММ-ДД)',r?.due));if(isProject)fields.push({name:'client',label:'Заказчик',value:r?.client??client??'',options:[['','Без заказчика'],...clients.map(c=>[c.id,c.title])]},{name:'status',label:'Статус',value:r?.status??'В работе',options:recordStates(r||{type}).map(x=>[x,x])});if(!isProject&&type!=='tasks')fields.push({name:'status',label:'Статус',value:r?.status||'Не задан',options:recordStates(r||{type}).map(x=>[x,x])});editForm(r?'Редактировать':isProject?'Новый проект':'Новая запись',fields,v=>{if(r)Object.assign(r,v);else records.push({id:uid(),type,...v,archived:false,blocks:[]})})}
 function blockForm(r,b){editForm(b?'Редактировать раздел':'Добавить раздел',[field('title','Название раздела',b?.title,false,true),field('notes','Содержание, заметки, ссылки',b?.notes,true)],v=>{if(b)Object.assign(b,v);else r.blocks.push({id:uid(),...v})})}
-function go(section='projects',client=null,record=null){if(section==='grimoire'){location.href='./grimoire.html';return}if(section==='home'){location.href='./index.html';return}state={section,client,record,query:''};drawer(false);render();window.scrollTo({top:0,behavior:'instant'})}
+let guideBook={};
+const titleFor=r=>guideBook[r.id]?.original===r.title?guideBook[r.id].title:r.title;
+const chaptersFor=r=>(guideBook[r.id]?.chapters||[]).filter(({key})=>key==='@cases'||key==='questions'||(key==='@reading'&&r.space?.reading)||records.some(x=>'@'+x.id===key&&!x.archived)||[...(r.space?.topics||[]),...(r.space?.custom||[])].some(x=>x.id===key));
+function jumpChapter(r,key){
+ if(key==='@cases')return go('cases');
+ const related=records.find(x=>'@'+x.id===key&&!x.archived);
+ if(related)return go(related.type,related.client||null,related.id);
+ go('projects',r.client||null,r.id,key)
+}
+const navMemory=new Map();
+let place=0;
+function savePlace(){
+ if(!window.history.state?.sk)return;
+ navMemory.set(place,{query:state.query,filter:root.querySelector('.sk-tools .pv-record-status')?.value,y:window.scrollY||0,open:Array.from(root.querySelectorAll('details'),(x,i)=>x.open?i:-1).filter(i=>i>=0)});
+ if(navMemory.size>80)navMemory.delete(navMemory.keys().next().value)
+}
+function updateAddress(replace=false){
+ const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('section',state.section);
+ if(state.record)u.searchParams.set('record',state.record);else if(state.client)u.searchParams.set('client',state.client);
+ if(state.chapter&&state.chapter!=='overview')u.searchParams.set('chapter',state.chapter);
+ if(!replace&&u.href===location.href)replace=true;
+ if(!replace)place++;
+ window.history[replace?'replaceState':'pushState']({sk:true,place},'',u.href);
+ const back=document.querySelector('.sk-back');if(back)back.hidden=place===0
+}
+function restorePlace(){
+ const q=new URLSearchParams(location.search),r=records.find(x=>x.id===q.get('record')),section=q.get('section');
+ place=window.history.state?.place||0;
+ const memo=navMemory.get(place);
+ state={section:sections.some(x=>x[0]===section)&&!['home','grimoire'].includes(section)?section:'projects',record:r?.id||null,client:r?.client||q.get('client')||null,chapter:q.get('chapter')||'',query:memo?.query||''};
+ close();drawer(false);render();updateAddress(true);
+ if(memo?.filter){const e=root.querySelector('.sk-tools .pv-record-status');if(e){e.value=memo.filter;e.onchange()}}
+ if(memo)root.querySelectorAll('details').forEach((el,i)=>el.open=memo.open.includes(i));
+ window.scrollTo({top:memo?.y||0,behavior:'instant'})
+}
+window.history.scrollRestoration='manual';
+window.addEventListener('popstate',()=>{if(dataState==='ready')restorePlace()});
+function go(section='projects',client=null,record=null,chapter=''){
+ if(section==='grimoire'){location.href='./grimoire.html';return}if(section==='home'){location.href='./index.html';return}
+ savePlace();state={section,client,record,chapter,query:''};updateAddress();drawer(false);render();window.scrollTo({top:0,behavior:'instant'})
+}
+const backButton=button('Назад',()=>window.history.back());backButton.className='sk-back';backButton.hidden=true;
+$('.topbar .search-trigger').before(backButton);
+
 function crumb(...parts){const e=node('div','pv-crumb');for(const [i,p] of parts.entries()){if(i)e.append(node('span','','›'));if(p[1]){let b=node('button','',p[0]);b.type='button';b.onclick=p[1];e.append(b)}else e.append(node('span','',p[0]))}return e}
 function head(title,description,buttons=[],crumbs=[]){const h=node('header','pv-head'),l=node('div');if(crumbs.length)l.append(crumb(...crumbs));l.append(node('h1','',title),node('p','',description));h.append(l,actions(...buttons));root.append(h)}
 function item(r){const b=node('button','pv-item');b.type='button';b.append(icon(r.type==='projects'?'folder':'file'));const t=node('span','pv-item-text');t.append(node('strong','',r.title),node('small','',r.archived?'В архиве':r.status||labels[r.type]||'Запись'));b.append(t,icon('arrow'));b.onclick=()=>go(state.section,state.client,r.id);return b}
@@ -54,7 +97,7 @@ function projectList(){
  const create=button('Создать проект',()=>recordForm(null,'projects'),{primary:true,icon:'plus'});
  head('Проекты','',[create]);
  const toolbar=node('div','sk-tools'),list=node('div','sk-paper'),st=recordFilter(projects,'projects',draw),q=searchBar(draw);
- q.placeholder='Найти проект или заказчика';q.setAttribute('aria-label',q.placeholder);
+ q.placeholder='Проект, заказчик или раздел';q.setAttribute('aria-label',q.placeholder);
  toolbar.append(q,st);root.append(toolbar,list);
  function draw(){
   list.replaceChildren();
@@ -62,7 +105,7 @@ function projectList(){
   for(const c of [null,...clients]){
    const all=c?projects.filter(x=>x.client===c.id):own;
    const groupName=c?c.title:'Мои проекты';
-   const shown=all.filter(x=>(!st.value||(x.status||'Не задан')===st.value)&&(filter(x)||filter(c||{title:groupName})));
+   const shown=all.filter(x=>(!st.value||(x.status||'Не задан')===st.value)&&(filter(x)||filter(c||{title:groupName})||filter({title:chaptersFor(x).map(a=>a.label).join(' ')})));
    if(!shown.length&&(!c||st.value||all.length||!filter(c)))continue;
    const area=node('section','sk-line'),label=node('div','sk-label'),links=node('div','sk-items');
    if(c){const b=button(groupName,()=>go('projects',c.id));b.className='sk-client';b.title='Карточка заказчика';label.append(b)}
@@ -70,9 +113,16 @@ function projectList(){
    if(!shown.length)links.append(button('Добавить первый проект',()=>recordForm(null,'projects',c.id)));
    for(const r of shown){
      const b=node('button','sk-entry');b.type='button';b.onclick=()=>go('projects',r.client||null,r.id);
-     const title=node('span','',r.title),status=node('small','',r.status==='Не задан'?'':r.status);
+     const title=node('span','',titleFor(r)),status=node('small','',r.status==='Не задан'?'':r.status);
      if(r.status==='В работе')status.className='sk-active';
-     b.append(title,status,icon('arrow'));links.append(b)
+     b.append(title,status,icon('arrow'));
+     const entry=node('div','sk-index-entry');entry.append(b);
+     const sub=node('div','sk-shortcuts'),chapters=chaptersFor(r);
+     const matches=state.query?chapters.filter(c=>filter({title:c.label})):[];
+     for(const c of (matches.length?matches:chapters.slice(0,2))){
+       const shortcut=button(c.label,()=>jumpChapter(r,c.key));shortcut.className='sk-shortcut';sub.append(shortcut)
+     }
+     if(sub.children.length)entry.append(sub);links.append(entry)
    }
    area.append(label,links);list.append(area)
   }
@@ -82,14 +132,66 @@ function projectList(){
 }
 function clientPage(c){head(c.title,'Проекты и общие материалы заказчика.',[button('Редактировать',()=>clientForm(c)),button('Создать проект',()=>recordForm(null,'projects',c.id),{primary:true,icon:'plus'})],[['Проекты',()=>go('projects')],[c.title]]);const l=node('div','pv-stack'),r=node('div','pv-stack'),layout=node('div','pv-body'),ps=box(node('h2','','Проекты')),list=node('div','pv-list');let all=records.filter(x=>x.type==='projects'&&!x.archived&&x.client===c.id);list.append(...all.map(item));if(!all.length)list.append(empty('Создайте первый проект'));ps.append(list);l.append(ps);let shared=box(node('h2','','Общие материалы'),node('p','pv-note',c.notes||'Пока ничего не добавлено.'),button('Изменить',()=>clientForm(c)));for(const source of c.sharedSources||[]){const e=box(node('h2','',source.title),node('p','pv-note',source.text||''));for(const url of source.urls||[]){try{const u=new URL(url);if(!['http:','https:'].includes(u.protocol))continue;const a=node('a','pj-link',url);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';e.append(a,document.createElement('br'))}catch{}}shared.append(e)}r.append(shared);layout.append(l,r);root.append(layout)}
 function detail(r){const c=clients.find(c=>c.id===r.client),isProject=r.type==='projects';let crumbs=[[labels[state.section]||state.section,()=>go(state.section)]];if(c&&state.section==='projects')crumbs.push([c.title,()=>go('projects',c.id)]);crumbs.push([r.title]);head(r.title,isProject?'Всё необходимое для этого проекта — в одном месте.':labels[r.type]||'Запись',[button('Редактировать',()=>recordForm(r,r.type)),button(r.archived?'Восстановить':'В архив',async()=>{if(!await requireWriter())return;r.archived=!r.archived;go(r.archived?'archive':r.type);markDirty()}),...(isProject&&!r.archived?[button('Добавить раздел',()=>blockForm(r),{primary:true,icon:'plus'})]:[])],crumbs);let layout=node('div','pv-body'),left=node('div','pv-stack'),right=node('div','pv-stack');left.append(box(node('h2','','Обзор'),node('p','pv-note',r.notes||'Пока нет описания.')));if(isProject){for(const b of r.blocks){let top=node('div','pv-toolbar');top.append(node('h2','',b.title),button('Изменить',()=>blockForm(r,b)));left.append(box(top,node('p','pv-note',b.notes||'Пустой раздел.')))}if(!r.blocks.length)left.append(box(node('h2','','Разделы проекта'),empty('Добавляй только то, что нужно: задачи, материалы, воронки, страницы.'),button('Добавить раздел',()=>blockForm(r),{icon:'plus'})))}let meta=box(node('h2','','Информация'));for(const [k,v] of [['Раздел',labels[r.type]||r.type],['Статус',r.archived?'В архиве':r.status||'Активна'],...(isProject?[['Заказчик',c?.title||'Не указан'],['Разделы',String(r.blocks.length)]]:[])]){let row=node('div','pv-stat');row.append(node('span','',k),node('b','',v));meta.append(row)}right.append(meta);if(c&&isProject)right.append(box(node('h2','','Общие материалы'),node('p','pv-note',c.notes||'Пока нет материалов.'),button('Открыть заказчика',()=>go('projects',c.id))));layout.append(left,right);root.append(layout)}
-function generic(){let type=state.section;head(labels[type]||'Задачи',descriptions[type]||'Рабочие записи.',type==='archive'?[]:[button('Добавить',()=>recordForm(null,type),{primary:true,icon:'plus'})]);const toolbar=node('div','pv-toolbar'),l=node('div','pv-list'),rows=records.filter(r=>type==='archive'?r.archived:r.type===type&&!r.archived),st=recordFilter(rows,type,draw);toolbar.append(searchBar(draw),st,button('Сбросить',()=>{state.query='';st.value='';render()}));root.append(box(toolbar,l));function draw(){l.replaceChildren();const a=rows.filter(r=>filter(r)&&(!st.value||(r.status||'Не задан')===st.value));l.append(node('p','pv-caption',a.length+' из '+rows.length),...a.map(r=>recordListRow(r,draw)));if(!a.length)l.append(empty('Нет подходящих записей.'))}draw()}
+function readingShelf(type){
+ head(labels[type],'',[button('Добавить',()=>recordForm(null,type),{icon:'plus'})]);
+ const items=records.filter(r=>r.type===type&&!r.archived),list=node('div','sk-paper'),bar=node('div','sk-tools'),q=searchBar(draw),st=recordFilter(items,type,draw);
+ q.placeholder=type==='cases'?'Найти кейс или результат':'Найти инструмент или решение';
+ q.setAttribute('aria-label',q.placeholder);
+ bar.append(q,st);root.append(bar,list);
+ function draw(){
+  list.replaceChildren();
+  for(const r of items.filter(x=>(filter(x)||filter({title:(x.tags||[]).toString()}))&&(!st.value||st.value===(x.status||'Не задан')))){
+   const b=node('button','sk-entry sk-shelf-row');b.type='button';
+   const label=node('span','',r.title),hint=r.details?.folders?'Папки ChatGPT и связанные проекты':r.details?.tools?'Навыки, инструкции и резервные копии':(r.notes||'').split('\n')[0];
+   if(hint&&hint!==r.title)label.append(node('small','',hint));
+   b.append(label,node('small','',r.status==='Не задан'?'':r.status),icon('arrow'));b.onclick=()=>go(type,null,r.id);list.append(b)
+  }
+  if(!list.children.length)list.append(empty('Совпадений нет'))
+ }
+ draw()
+}
+function generic(){let type=state.section;if(['cases','solutions'].includes(type))return readingShelf(type);head(labels[type]||'Задачи',descriptions[type]||'Рабочие записи.',type==='archive'?[]:[button('Добавить',()=>recordForm(null,type),{primary:true,icon:'plus'})]);const toolbar=node('div','pv-toolbar'),l=node('div','pv-list'),rows=records.filter(r=>type==='archive'?r.archived:r.type===type&&!r.archived),st=recordFilter(rows,type,draw);toolbar.append(searchBar(draw),st,button('Сбросить',()=>{state.query='';st.value='';render()}));root.append(box(toolbar,l));function draw(){l.replaceChildren();const a=rows.filter(r=>filter(r)&&(!st.value||(r.status||'Не задан')===st.value));l.append(node('p','pv-caption',a.length+' из '+rows.length),...a.map(r=>recordListRow(r,draw)));if(!a.length)l.append(empty('Нет подходящих записей.'))}draw()}
 function render(){for(const b of nav.querySelectorAll('button')){const active=b.dataset.section===state.section;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}root.replaceChildren();if(dataState!=='ready'){head(labels[state.section]||'Проекты',dataState==='loading'?'Загрузка закрытой базы GitHub…':dataError);if(dataState==='error')root.append(box(actions(button('Повторить загрузку',loadWorkspace,{primary:true}),button('Войти / заменить ключ',async()=>{try{await sync.connect({replace:true});await loadWorkspace()}catch(e){dataError=e.message;render()}}))));return}let r=records.find(x=>x.id===state.record);if(r){detail(r);return}let c=clients.find(x=>x.id===state.client);if(state.section==='projects'){if(c)clientPage(c);else projectList()}else generic()}
-function globalSearch(){const b=modal('Поиск'),q=node('input','pv-search'),list=node('div','pv-list');q.type='search';q.placeholder='Название проекта, материала или ключевое слово';q.setAttribute('aria-label','Поиск');const norm=s=>String(s||'').toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim(),match=(v,ts)=>ts.every(t=>norm(v).includes(t));b.append(q,list);function draw(){list.replaceChildren();const terms=norm(q.value).split(' ').filter(Boolean);const shown=records.filter(r=>!r.archived&&match([r.title,r.notes,r.tags].join(' '),terms));for(const r of shown.slice(0,30)){const e=item(r);e.onclick=()=>{close();go(r.type,r.client||null,r.id)};list.append(e)}let results=[];if(terms.length){for(const r of records.filter(x=>!x.archived&&x.type==='projects')){const entries=new Map((r.space?.pageDirectory?.groups||[]).flatMap(g=>g.items.map(a=>[a.materialId,{a,group:g.title}])));for(const m of r.space?.materials||[]){if(m.archived)continue;const {a,group}=entries.get(m.id)||{};if(match([m.title,m.notes,m.url,a?.title,a?.keywords,a?.summary,group].join(' '),terms))results.push({r,m})}for(const m of r.space?.sources||[]){if(!m.archived&&match([m.title,m.text,m.presentation?.summary].join(' '),terms)&&!results.some(y=>y.r===r&&m.url&&m.url===y.m.url))results.push({r,m,isSource:true})}}}results.sort((a,b)=>Number(!!b.m.finalVersion)-Number(!!a.m.finalVersion));for(const {r,m,isSource} of results.slice(0,40)){const e=node('button','pv-item');e.type='button';e.append(icon('file'));const t=node('span','pv-item-text');t.append(node('strong','',m.title),node('small','',r.title+(m.finalVersion?' · итоговая версия':'')));e.append(t,icon('arrow'));e.onclick=()=>{if(!window.SkazkaOpenMaterial?.(r.id,m.id,isSource)){close();go('projects',r.client||null,r.id)}};list.append(e)}if(shown.length>30||results.length>40)list.append(node('p','pv-caption','Показаны первые результаты. Уточни запрос.'));if(!list.children.length)list.append(empty('Ничего не найдено'))}q.oninput=draw;draw();q.focus()}
+function globalSearch(){const b=modal('Куда перейти?'),q=node('input','pv-search'),list=node('div','pv-list sk-jumps');q.type='search';q.placeholder='Название проекта, материала или ключевое слово';q.setAttribute('aria-label','Поиск');const norm=s=>String(s||'').toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim(),match=(v,ts)=>ts.every(t=>norm(v).includes(t));b.append(q,list);function draw(){list.replaceChildren();const terms=norm(q.value).split(' ').filter(Boolean);const clientName=r=>clients.find(x=>x.id===r.client)?.title||'';
+ function dest(title,context,run){
+   const el=node('button','sk-dest');el.type='button';el.append(node('span','',title),node('small','',context));el.onclick=()=>{close();run()};list.append(el)
+ }
+ const areas=[['projects','Проекты'],['profile','Обо мне'],['cases','Кейсы'],['solutions','Банк решений']];
+ const active=records.find(r=>r.id===state.record);
+ if(!terms.length){
+   const row=node('div','sk-dest-areas');for(const [id,title] of areas)row.append(button(title,()=>{close();go(id)}));list.append(row);
+   if(active?.type==='projects'){
+     list.append(node('h3','',titleFor(active)));
+     for(const c of chaptersFor(active))dest(c.label,'',()=>jumpChapter(active,c.key))
+   }
+   list.append(node('h3','','Все проекты'));
+   for(const r of records.filter(r=>r.type==='projects'&&!r.archived))dest(titleFor(r),clientName(r),()=>go('projects',r.client||null,r.id));
+   return
+ }
+ const direct=[],others=[];
+ for(const r of records.filter(x=>!x.archived)){
+   const who=clientName(r),label=titleFor(r),meta=r.type==='projects'?who:labels[r.type];
+   const consider=(title,context,more,run)=>{
+     const text=title+' '+context;
+     if(match(text,terms))direct.push({title,context,run,first:match(title,terms)});
+     else if(match(text+' '+more,terms))others.push({title,context,run})
+   };
+   consider(label,meta||'', [r.title,r.tags,r.notes,guideBook[r.id]?.summary].join(' '),()=>go(r.type,r.client||null,r.id));
+   if(r.type!=='projects')continue;
+   const topics=r.space?.topics||[],custom=r.space?.custom||[],map=new Map(chaptersFor(r).map(x=>[x.key,x.label]));
+   for(const t of [...topics,...custom]){
+     const title=map.get(t.id)||t.title;
+     consider(title,label+' · '+who,[t.title,t.notes,t.presentation?.summary].join(' '),()=>jumpChapter(r,t.id))
+   }
+   if(r.space?.reading)consider(r.space.reading.title,label+' · '+who,r.space.reading.sections.map(x=>x.text).join(' '),()=>jumpChapter(r,'@reading'))
+ }
+ direct.sort((a,b)=>Number(b.first)-Number(a.first));
+ const shown=[...direct,...others];for(const r of shown.slice(0,18))dest(r.title,r.context,r.run);let results=[];if(terms.length){for(const r of records.filter(x=>!x.archived&&x.type==='projects')){const entries=new Map((r.space?.pageDirectory?.groups||[]).flatMap(g=>g.items.map(a=>[a.materialId,{a,group:g.title}])));for(const m of r.space?.materials||[]){if(m.archived)continue;const {a,group}=entries.get(m.id)||{};if(match([m.title,m.notes,m.url,a?.title,a?.keywords,a?.summary,group].join(' '),terms))results.push({r,m})}for(const m of r.space?.sources||[]){if(!m.archived&&match([m.title,m.text,m.presentation?.summary].join(' '),terms)&&!results.some(y=>y.r===r&&m.url&&m.url===y.m.url))results.push({r,m,isSource:true})}}}results.sort((a,b)=>Number(!!b.m.finalVersion)-Number(!!a.m.finalVersion));for(const {r,m,isSource} of results.slice(0,40)){const e=node('button','pv-item');e.type='button';e.append(icon('file'));const t=node('span','pv-item-text');t.append(node('strong','',m.title),node('small','',r.title+(m.finalVersion?' · итоговая версия':'')));e.append(t,icon('arrow'));e.onclick=()=>{if(!window.SkazkaOpenMaterial?.(r.id,m.id,isSource)){close();go('projects',r.client||null,r.id)}};list.append(e)}if(shown.length>18||results.length>40)list.append(node('p','pv-caption','Показаны первые результаты. Уточни запрос.'));if(!list.children.length)list.append(empty('Ничего не найдено'))}q.oninput=draw;q.onkeydown=e=>{if(e.key==='Enter'||e.key==='ArrowDown'){const first=list.querySelector('button');if(first){e.preventDefault();if(e.key==='Enter'&&q.value.trim())first.click();else first.focus()}}};list.onkeydown=e=>{if(!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const links=Array.from(list.querySelectorAll('button'));(links[links.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)]||q).focus()};draw();q.focus()}
 function worlds(){const b=modal('Миры');b.append(actions(button('Тысяча осеней',()=>{setTheme('04');close()}),button('Поднебесная',()=>{setTheme('01');close()})))}
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-section],button[data-action]');if(!b)return;if(b.dataset.section){go(b.dataset.section);return}drawer(false);switch(b.dataset.action){case 'search':globalSearch();break;case 'task':recordForm(null,'tasks');break;case 'worlds':worlds();break;case 'settings':{const v=modal('Настройки');v.append(node('p','','Единый ключ SKAZKA для всех разделов и Гримуара. Для сохранения требуется Contents: Read and write. Запомненный ключ действует в этом браузере.'),button('Миры',worlds),button('Заменить ключ',async()=>{close();try{await sync.connect({replace:true});saveError='';saveAuthError=false;markDirty()}catch{}}),button('Выйти из SKAZKA',()=>{if(dirty||busy){alert('Сначала сохрани изменения или скачай черновик.');return}sync.forgetAll();close();location.reload()}));break}case 'help':modal('Справка').append(node('p','','Записи загружаются из закрытого GitHub. После изменений дождитесь статуса «сохранено». При ошибке скачайте черновик и повторите запись.'));break;case 'notifications':modal('Уведомления').append(empty('Пока нет уведомлений'));break}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.documentElement.classList.contains('drawer-open'))drawer(false,true);if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();globalSearch()}});
 render();
 
-async function loadWorkspace(){dataState='loading';dataError='';render();try{if(!sync.hasReader())await sync.connect();const payload=await window.SkazkaData.load();clients=payload.clients;records=payload.records;baseline.clear();for(const x of snapshot())baseline.set(syncKey(x.kind,x.value.id),x.value);dataState='ready';render();syncStatus();const q=new URLSearchParams(location.search);const rid=q.get('record');if(rid&&records.some(x=>x.id===rid)){state.record=rid;render()}if(q.get('new')==='1'&&!['archive','home','grimoire'].includes(state.section))recordForm(null,state.section);if(q.get('search')==='1')globalSearch()}catch(e){dataState='error';dataError=e.message||'Не удалось загрузить закрытую базу.';render()}}
+async function loadWorkspace(){dataState='loading';dataError='';render();try{if(!sync.hasReader())await sync.connect();const payload=await window.SkazkaData.load();clients=payload.clients;records=payload.records;guideBook=payload.index?.readingGuide||{};baseline.clear();for(const x of snapshot())baseline.set(syncKey(x.kind,x.value.id),x.value);dataState='ready';const q=new URLSearchParams(location.search);restorePlace();syncStatus();if(q.get('new')==='1'&&!['archive','home','grimoire'].includes(state.section))recordForm(null,state.section);if(q.get('search')==='1')globalSearch()}catch(e){dataState='error';dataError=e.message||'Не удалось загрузить закрытую базу.';render()}}
 const requested=new URLSearchParams(location.search).get('section');if(requested&&sections.some(x=>x[0]===requested)&&!['home','grimoire'].includes(requested))state.section=requested;
 loadWorkspace();

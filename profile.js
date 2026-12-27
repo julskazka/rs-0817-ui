@@ -215,13 +215,22 @@
      for(const x of connected)foot.append(button(x.title,()=>go(x.type,null,x.id)));body.append(foot)
    }else for(const x of connected.filter(x=>x.type!=='cases'))body.append(button(x.title,()=>go(x.type,null,x.id)));
    text.replaceWith(body);
+   const titles=Array.from(body.children).filter(el=>el.tagName==='H3');
+   if(titles.length>2){
+     const index=node('nav','sk-toc');index.setAttribute('aria-label','Содержание записи');
+     const select=node('select','pf-choice');select.setAttribute('aria-label','Перейти к заголовку');
+     select.add(new Option('К разделу…',''));
+     titles.forEach((h,i)=>{select.add(new Option(h.textContent,String(i)));h.tabIndex=-1});
+     select.onchange=()=>{const h=titles[select.value];if(h){h.focus({preventScroll:true});h.scrollIntoView({block:'start'});select.value=''}};
+     index.append(select);body.prepend(index)
+   }
    if(r.type!=='profile'||personal)return;
    const related=records.filter(x=>x!==r&&x.type==='profile'&&!x.archived&&!x.details?.catalogId&&x.details?.folder===r.details.folder);
    if(related.length)root.querySelector('.pv-body .pv-stack:last-child')?.append(box(node('h2','',r.details.folder),...related.map(item)))
  };
  globalSearch=function(){
   oldSearch();const s=formBody.querySelector('input'),list=formBody.querySelector('.pv-list');if(!s||!list)return;
-  s.placeholder='Записи, книги и герои';
+  s.placeholder='Проект, раздел, документ или книга';
   s.addEventListener('input',()=>{
     if(!s.value.trim())return;
     for(const r of records.filter(x=>!x.archived&&booksOf(x)))for(const b of booksOf(r))if(match(textOf(b),s.value)){
