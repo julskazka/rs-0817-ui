@@ -40,7 +40,7 @@
  }
  function anchorBar(entries){
    const bar=node('nav','dk-anchor');bar.setAttribute('aria-label','Перейти по странице');
-   for(const [label,el] of entries){const btn=button(label,()=>{el.tabIndex=-1;el.focus({preventScroll:true});el.scrollIntoView({block:'start'})});btn.className='dk-jump';bar.append(btn)}
+   for(const [label,el] of entries){const btn=button(label,()=>{atlas.reveal(el)});btn.className='dk-jump';bar.append(btn)}
    return bar
  }
  function dossier(r){
@@ -48,7 +48,7 @@
   head(r.title,'',[button('Редактировать',()=>recordForm(r,'profile'))],[['Обо мне',()=>go('profile')],[r.title]]);
   const page=node('div','dk-page'),intro=node('section','dk-hero'),lead=node('p','dk-intro',r.notes.split('\n\n')[0]);
   const parts=r.notes.split(/\n\n+/).slice(1);
-  intro.append(ribbon('Профессиональный профиль'),lead);
+  intro.append(ribbon('Профессиональный профиль'),lead);if(desk.priceProject)intro.append(row(button('Мои прайсы',atlas.goPrices),button('Кейсы',()=>go('cases'))));
   const partner=node('section','dk-sheet'),work=node('section','dk-sheet'),ability=node('section','dk-sheet'),full=node('section','dk-sheet'),resources=node('section','dk-sheet');
   function layout(section,kicker,title){section.append(ribbon(kicker),node('h2','',title))}
   layout(partner,'01   /   Партнёрство','К чему пришли с Аней');
@@ -77,7 +77,7 @@
    if(line.startsWith('- ')){if(!ul){ul=node('ul','dk-bullets');part.append(ul)}ul.append(node('li','',line.slice(2)))}
    else{ul=null;part.append(node('p','',line))}
   }
-  const nav=node('div','dk-tags');for(const [title,el] of topics){const b=button(title,()=>el.scrollIntoView({block:'start'}));nav.append(b)}
+  const nav=node('div','dk-tags');for(const [title,el] of topics){const b=button(title,()=>atlas.reveal(el));nav.append(b)}
   ability.querySelector('h2').after(nav);
   layout(full,'04   /   Первоисточник','Весь сохранённый диалог с Аней');
   const find=input('Поиск по переписке','',v=>{for(const child of thread.children)child.hidden=!match(child.textContent,v)});
@@ -97,8 +97,8 @@
   for(const x of records.filter(x=>x.type==='projects'&&r.details.relatedIds.includes(x.id)&&!x.archived))resources.append(button(x.title,()=>go(x.type,x.client,x.id)));
   resources.append(button('В архив',async()=>{if(!await requireWriter())return;r.archived=true;go('archive');markDirty()}));
   page.append(intro,anchorBar([['С Аней',partner],['Профиль',work],['Все навыки',ability],['Весь диалог',full],['Источники',resources]]),partner,work,ability,full,resources);
-  root.append(page);
-  const target=({partner,work,ability,full,resources})[state.chapter];if(target?.scrollIntoView)setTimeout(()=>target.scrollIntoView({block:'start'}),0)
+  atlas.profile(page,partner,work,ability,full,resources);root.append(page);
+  const target=({partner,work,ability,full,resources})[state.chapter];if(target?.scrollIntoView)setTimeout(()=>atlas.reveal(target),0)
  }
  function catalog(r){
   const list=booksOf(r);
@@ -182,6 +182,7 @@
           link(title,()=>booksOf(r)?openBook(r):go('profile',null,r.id),booksOf(r)?String(booksOf(r).length):'')
         }
         if(r===hero&&!profileStatus){
+          if(desk.priceProject&&(!profileQuery||match('Мои прайсы цены Аня стоимость PDF тарифы',profileQuery)))link('Мои прайсы',atlas.goPrices,'3 аудитории · 6 PDF');
           if(r.details?.dossier){
             const jumps=node('div','sk-shortcuts');
             for(const [label,key] of [['С Аней','partner'],['Навыки','ability'],['Переписка','full']]){
@@ -272,9 +273,13 @@
      });
      holder.append(show);body.append(holder)
    }
+   if(r.type==='cases'&&desk.cases?.[r.id])body.prepend(atlas.gallery(r));
    if(Array.isArray(r.links)){
+    const diary=r.id===desk.diary;
+    if(diary){const main=node('div','at-picks');for(const x of r.links.filter(x=>x.url.includes('/Kfoxs-app/')&&!x.url.includes('github.com/')||x.url.endsWith('marathon-2027.pdf')))main.append(atlas.file(x));body.prepend(main)}
     const links=node('div','pv-stack');
     for(const entry of [...r.links,...(r.type==='solutions'&&Array.isArray(r.details?.tools)?r.details.tools:[])]){
+     if(diary&&(entry.url?.includes('github.io/Kfoxs-app/')||entry.url?.endsWith('marathon-2027.pdf')))continue;
      if(!entry?.title||typeof entry.url!=='string')continue;
      let url;
      try{url=new URL(entry.url)}catch{continue}
@@ -284,22 +289,14 @@
      link.style.cssText='color:inherit;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;line-height:1.5';
      links.append(link)
     }
-    if(links.childElementCount){if(personal){const more=node('details','sk-fold');more.append(node('summary','','История и источники'),links);body.append(more)}else body.append(node('h3','','Ссылки и файлы'),links)}
+    if(links.childElementCount){if(personal||diary||r.type==='cases'||r.type==='profile'&&links.childElementCount>4){const more=node('details','sk-fold');more.append(node('summary','',diary?'Архив и исходники · '+links.childElementCount:'История и источники · '+links.childElementCount),links);body.append(more)}else body.append(node('h3','','Ссылки и файлы'),links)}
    }
    if(personal){
      const foot=node('details','sk-fold');foot.append(node('summary','','Связанные проекты и кейсы'));
      for(const x of connected)foot.append(button(x.title,()=>go(x.type,null,x.id)));body.append(foot)
    }else for(const x of connected.filter(x=>x.type!=='cases'))body.append(button(x.title,()=>go(x.type,null,x.id)));
    text.replaceWith(body);
-   const titles=Array.from(body.children).filter(el=>el.tagName==='H3');
-   if(titles.length>2){
-     const index=node('nav','sk-toc');index.setAttribute('aria-label','Содержание записи');
-     const select=node('select','pf-choice');select.setAttribute('aria-label','Перейти к заголовку');
-     select.add(new Option('К разделу…',''));
-     titles.forEach((h,i)=>{select.add(new Option(h.textContent,String(i)));h.tabIndex=-1});
-     select.onchange=()=>{const h=titles[select.value];if(h){h.focus({preventScroll:true});h.scrollIntoView({block:'start'});select.value=''}};
-     index.append(select);body.prepend(index)
-   }
+   if(r.type==='profile')atlas.article(body);
    if(r.type!=='profile'||personal)return;
    const related=records.filter(x=>x!==r&&x.type==='profile'&&!x.archived&&!x.details?.catalogId&&x.details?.folder===r.details.folder);
    if(related.length)root.querySelector('.pv-body .pv-stack:last-child')?.append(box(node('h2','',r.details.folder),...related.map(item)))
