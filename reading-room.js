@@ -22,12 +22,12 @@ const labelOf=r=>clients.find(c=>c.id===r.client)?.title||labels[r.type];
 function directory(c){
  document.body.classList.remove('project-open');
  const el=wrap('page'),grid=wrap('catalog'),total=small('');
- head(c?.title||'Проекты',c?.notes||'Выбери заказчика или найди материал по словам',[btn('Создать проект',()=>recordForm(null,'projects',c?.id||null)),c?btn('Изменить заказчика',()=>clientForm(c)):btn('Добавить заказчика',()=>clientForm(null))],c?[['Проекты',()=>go('projects')],[c.title]]:[]);
+ head(c?.title||'Проекты',c?.notes||({active:'В работе',unset:'Проекты без статуса',pending:'Проекты с открытыми вопросами'}[state.chapter]||'Выбери заказчика или найди материал по словам'),[btn('Создать проект',()=>recordForm(null,'projects',c?.id||null)),c?btn('Изменить заказчика',()=>clientForm(c)):btn('Добавить заказчика',()=>clientForm(null))],c?[['Проекты',()=>go('projects')],[c.title]]:[]);
  const run=q=>{
   let count=0;grid.replaceChildren();
   for(const owner of c?[c]:[...clients,null]){
-   const found=list().filter(r=>(r.client||null)===(owner?.id||null)&&matches([owner?.title,owner?.notes,r.title,r.notes,...(r.blocks||[]).flatMap(x=>[x.title,x.notes])].join(' '),q));
-   if(!found.length&&(!owner||c||q.trim()))continue;
+   const found=list().filter(r=>state.chapter==='unset'?!r.status||r.status==='Не задан':state.chapter==='active'?r.status==='В работе':state.chapter==='pending'?r.space?.questions?.some(x=>!x.archived&&x.status==='Открыт'):true).filter(r=>(r.client||null)===(owner?.id||null)&&matches([owner?.title,owner?.notes,r.title,r.notes,...(r.blocks||[]).flatMap(x=>[x.title,x.notes])].join(' '),q));
+   if(!found.length&&(!owner||c||q.trim()||state.chapter))continue;
    const box=node('details','rd-collection'),heading=node('summary'),inside=wrap('chapters');
    box.open=!!(q||c||count===0);
    heading.append(small(String(found.length).padStart(2,'0')),node('strong','',owner?.title||'Другие проекты'));
@@ -42,7 +42,7 @@ function directory(c){
   if(!count)grid.append(node('p','','Ничего не найдено'))
  };
  const toggle=v=>grid.querySelectorAll('details').forEach(d=>d.open=v);
- el.append(wrap('tools',query('Поиск по проектам',run),total,btn('Раскрыть',()=>toggle(true)),btn('Свернуть',()=>toggle(false))),grid);root.append(el);run(state.query||'')
+ if(state.chapter)el.append(btn('Все проекты',()=>go('projects')));el.append(wrap('tools',query('Поиск по проектам',run),total,btn('Раскрыть',()=>toggle(true)),btn('Свернуть',()=>toggle(false))),grid);root.append(el);run(state.query||'')
 }
 function rich(host,txt){
  const lines=txt.split('\n');let code=null;
@@ -244,7 +244,7 @@ function longText(host,str){
 function conversation(x){
  return fold(x.title+' · '+x.d,h=>{
   h.append(small(x.v+' сообщений с текстом · '+x.b+' вне основной ветки · '+x.f+' имён файлов'));
-  for(const [k,t] of [['first','Запрос'],['rule','Уточнение'],['last','Последняя реплика по теме'],['end','Фрагмент ответа GPT']])if(x[k])h.append(node('h3','',t),node('p','',x[k]));
+  if(current('sk-design')?.reader?.[x.i]!=null)insideChat(h,x);else for(const [k,t] of [['first','Запрос'],['rule','Уточнение'],['last','Последняя реплика по теме'],['end','Фрагмент ответа GPT']])if(x[k])h.append(node('h3','',t),node('p','',x[k]));
   if(x.files?.length)h.append(small('Упомянуты в чате · '+x.files.join(' · ')));
   const target=wrap('nested'),owner=current(x.r);if(owner&&state.record!==x.r)h.append(btn('Перейти · '+owner.title,()=>entry(owner)));h.append(wrap('tools',btn('Вложения',()=>fileRoom(target,null,x)),link('Чат в GPT','https://chatgpt.com/c/'+x.id),btn('Все сообщения из ZIP',()=>transcript(target,x))),target)
  })
@@ -260,36 +260,167 @@ async function showChats(host,r){
   const draw=()=>{const hits=rows.filter(x=>matches([x.title,x.first,x.end,x.rule,x.last,x.files?.join(' ')].join(' '),q.value));list.replaceChildren(small('Диалогов · '+hits.length));for(const x of hits.slice().reverse())list.append(conversation(x))};q.oninput=draw;draw()
  }catch{host.textContent='Не удалось загрузить указатель. Обнови страницу или проверь доступ.'}
 }
-function assetText(host,b){
+function assetText(host,b,owner){
+ if(b.file&&!b.pages){const tags=wrap('tools');tags.append(small((owner?.title||'')+'  ·  '+b.file.name.split('.').pop().toUpperCase()+'  ·  '+Math.ceil(b.file.size/1024)+' КБ'));media(tags,b.file);host.append(tags)}
+ if(b.jump){const row=wrap('switch');for(const [g,t] of b.jump)row.append(btn(t,()=>openGroup(owner,g)));host.append(row)}
  if(b.pages){
   const output=wrap('nested'),select=node('select','rd-search');select.setAttribute('aria-label','Страница прайса');
   for(const [i,p] of b.pages.entries()){const option=node('option','',(i+1)+' · '+p.label);option.value=i;select.append(option)}
   const renderPage=()=>{output.replaceChildren();const text=b.pages[+select.value||0].text.replace(/([а-яё,])\n([а-яё])/g,'$1 $2');rich(output,text)};
   select.onchange=renderPage;host.append(select,output);renderPage()
  }else longText(host,b.notes||'');
- if(b.file)media(host,b.file);
+ if(b.file&&b.pages)media(host,b.file);
  if(b.source)host.append(small('Источник · '+b.source));
- if(b.link)host.append(link(b.map?'Открыть карту отдельно ↗':'Открыть источник ↗',b.link));
+ if(b.link)host.append(link(b.linkLabel||(b.map?'Открыть карту отдельно ↗':'Открыть источник ↗'),b.link));
  if(b.map&&b.link==='https://julskazka.github.io/helium-map/'){
   const frame=node('iframe','rd-map');frame.title=b.title;frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox','allow-scripts');frame.src=b.link;host.append(frame)
  }
- if(current(b.target))host.append(btn('Перейти · '+current(b.target).title,()=>entry(current(b.target))))
+ landing(host,b,owner);if(current(b.target))host.append(btn('Открыть · '+current(b.target).title,()=>b.toGroup?openGroup(current(b.target),b.toGroup):entry(current(b.target))))
 }
 function content(host,raw,r){
- const b=resolve(raw);if(b.draft)host.append(small('Черновик · формулировки и цифры требуют проверки'));assetText(host,b);
- const actions=wrap('tools'),value=b.pages?.map(p=>p.text).join('\n\n')||b.notes||'';
+ const b=resolve(raw);if(b.draft)host.append(small('Черновик · формулировки и цифры требуют проверки'));const owner=raw.ref?current(raw.ref[0]):r;assetText(host,b,owner);
+ const actions=wrap('tools'),value=b.pages?.map(p=>p.text).join('\n\n')||[b.notes,...textParts(b,owner).map(([k,v])=>k+'\n'+v)].join('\n\n');
  const copy=btn('Копировать текст',async()=>{try{await navigator.clipboard.writeText(value);copy.textContent='Скопировано'}catch{const area=node('textarea');area.value=value;host.append(area);area.select()}});
- if(!b.file||b.pages)actions.append(copy);
- if(!raw.ref&&!b.pages)actions.append(btn('Изменить',()=>blockForm(r,b)));
+ if(!b.file||b.pages||b.sections||b.contents)actions.append(copy);
+ if(!raw.ref&&!b.pages&&!b.file)actions.append(btn('Изменить',()=>blockForm(r,b)));
  if(!b.file&&(/навык|правила/i.test(b.group)||value.length>1400)){
-  actions.append(btn('Скачать .md',()=>{
+  actions.append(btn(b.skill?'Скачать скилл .md':'Скачать .md',()=>{
    const url=URL.createObjectURL(new Blob([value],{type:'text/markdown;charset=utf-8'})),a=node('a');a.href=url;
    a.download=(b.source?.endsWith('.md')?b.source:b.title+'.md').replace(/[\\/:*?"<>|]/g,'-');a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
   }))
  }
- if(raw.ref&&current(raw.ref[0]))actions.append(btn('К проекту',()=>entry(current(raw.ref[0]))));
+ if(raw.ref&&current(raw.ref[0]))actions.append(btn('К разделу · '+owner.title,()=>openGroup(owner,b.group)));
  host.append(actions)
 }
+
+function openGroup(r,g){
+ const groups=[...new Set(r.blocks.map(x=>x.group||'Заметки'))],i=groups.indexOf(g);
+ entry(r,i>=0?'rd-'+i:'')
+}
+const textParts=(b,owner)=>b.sections||b.contents?.map(id=>owner?.blocks?.find(v=>v.id===id)).filter(Boolean).map(v=>[v.title,v.notes])||[];
+function landing(host,b,owner){
+ const items=textParts(b,owner);
+ if(!items.length)return;
+ const options=wrap('options'),paper=wrap('sheet'),controls=wrap('tools'),search=node('input','rd-search');
+ let active=0;
+ const select=node('select','rd-search');
+ select.setAttribute('aria-label','Раздел документа');search.type='search';search.placeholder='Поиск по разделам и тексту';
+ function draw(){
+  const shown=items.map(([t,v],i)=>({t,v,i})).filter(x=>matches(x.t+' '+x.v,search.value||''));
+  if(!shown.some(x=>x.i===active))active=shown[0]?.i;
+  const pos=shown.findIndex(x=>x.i===active);
+  options.replaceChildren();select.replaceChildren();paper.replaceChildren();controls.replaceChildren();
+  if(!shown.length){paper.append(small('Совпадений нет'));return}
+  function goTo(i){active=i;draw()}
+  for(const {t,i} of shown){
+   const opt=node('option','',t);opt.value=String(i);opt.selected=i===active;select.append(opt);
+   const b=btn(t,()=>goTo(i));b.setAttribute('aria-pressed',String(i===active));options.append(b)
+  }
+  const prev=btn('←',()=>goTo(shown[pos-1].i)),next=btn('→',()=>goTo(shown[pos+1].i));prev.disabled=pos<=0;next.disabled=pos>=shown.length-1;
+  prev.setAttribute('aria-label','Предыдущий раздел');next.setAttribute('aria-label','Следующий раздел');
+  controls.append(prev,small((pos+1)+' из '+shown.length),next);
+  const x=shown[pos];paper.append(node('h3','',x.t));rich(paper,x.v)
+ }
+ select.onchange=()=>{active=+select.value;draw()};search.oninput=draw;
+ if(items.length>5)host.append(search);
+ if(items.length>1)host.append(wrap('tools',select,controls));
+ host.append(wrap(items.length>1?'folio':'single',options,paper));draw()
+}
+function priceView(host,records){
+ const docs=records.map(resolve).filter(x=>x.pages?.length);
+ const pairs=docs.filter(b=>b.pages.length===1).map(short=>{
+  const label=short.title.split(' · ')[0],full=docs.find(x=>x.title.split(' · ')[0]===label&&x.pages.length>1);
+  const prices=short.pages[0].text.split('\n').map(l=>l.match(/^(\d\d)\s+(.+?)\s+(от\s+[\d\s\u00a0]+₽|по запросу)\s*$/i)).filter(Boolean);
+  return {label,full,short,prices}
+ });
+ if(!pairs.length||pairs.some(p=>!p.full||!p.prices.length))return false;
+ const bar=wrap('switch'),table=wrap('rates'),download=wrap('tools'),info=wrap('sheet');let audience=0,step=-1;
+ host.append(bar,table,download,info);
+ const paint=()=>{
+  const {short,full,prices}=pairs[audience];
+  bar.replaceChildren();table.replaceChildren();download.replaceChildren();info.replaceChildren();
+  pairs.forEach(({label},i)=>{const tab=btn(label,()=>{audience=i;paint()});tab.setAttribute('aria-pressed',String(i===audience));bar.append(tab)});
+  prices.forEach((m,i)=>{
+   const row=btn('',()=>{step=step===i?-1:i;paint();if(step>=0)info.scrollIntoView?.({block:'nearest'})});
+   row.classList.add('rd-rate');row.setAttribute('aria-expanded',String(step===i));row.append(small(m[1]),node('span','',m[2]),node('strong','',m[3].replace(/\s+/g,' ')),node('span','',step===i?'−':'+'));table.append(row)
+  });
+  const more=wrap('tools');
+  for(const [i,p] of full.pages.entries())if(i>=8)more.append(btn(p.label,()=>{step=i-2;paint();info.scrollIntoView?.({block:'nearest'})}));
+  if(step<0){info.append(small('Выберите услугу, чтобы увидеть варианты и условия.'),more)}
+  else {const p=full.pages[step+2];if(p){info.append(node('h3','',p.label));rich(info,p.text)}info.append(more,btn('Свернуть условия',()=>{step=-1;paint()}))}
+  for(const doc of [short,full]){const group=wrap('fileLink');group.append(small(doc.title));media(group,doc.file);download.append(group)}
+ };
+ paint();host.append(fold('Читать прайсы целиком',h=>{for(const p of pairs)for(const doc of [p.short,p.full])h.append(fold(doc.title,inside=>content(inside,doc,current('sk-me'))))}));return true
+}
+function shelf(host,blocks,r){
+ const list=wrap('shelf'),tab=wrap('switch'),q=node('input','rd-search'),out=wrap('nested');
+ const sets=blocks.map(resolve).filter(b=>b.notes.startsWith('|')).map(b=>({title:b.title.split(' · ')[0],rows:b.notes.split('\n').slice(2).filter(l=>l.startsWith('|')).map(l=>l.slice(1,-1).split('|').map(t=>t.trim()))}));
+ if(!sets.length)return false;
+ let group=0;q.type='search';q.placeholder='Искать по названию, автору и впечатлениям';
+ const show=()=>{
+  list.replaceChildren();tab.replaceChildren();
+  for(const [i,s] of sets.entries()){
+   const b=btn(s.title+' · '+s.rows.length,()=>{group=i;q.value='';show()});b.setAttribute('aria-pressed',String(i===group));tab.append(b)
+  }
+  for(const [i,s] of sets.entries()){
+   if(!q.value&&i!==group)continue;
+   for(const cols of s.rows){
+    if(!matches(cols.join(' '),q.value))continue;
+    const el=wrap('bookline');el.append(node('strong','',cols[0]),small(cols.length===3?cols[1]:s.title));
+    if(cols.at(-1)!=='—')el.append(node('p','',cols.at(-1)));if(q.value&&cols.length===3)el.append(small(s.title));list.append(el)
+   }
+  }
+  if(!list.children.length)list.append(small('Совпадений нет'))
+ };
+ q.oninput=show;host.append(tab,q,list,out);show();
+ for(const b of blocks.filter(b=>!b.notes.startsWith('|')))out.append(fold(b.title,h=>content(h,b,r)));return true
+}
+function routeMap(host,r){
+ const tabs=wrap('switch'),flow=wrap('flow'),view=wrap('sheet');
+ let currentRoute=0,stage=0;
+ function paint(){
+  tabs.replaceChildren();flow.replaceChildren();view.replaceChildren();
+  const rt=r.routes[currentRoute];
+  if(r.routes.length>1)r.routes.forEach((route,i)=>{const b=btn(route.title,()=>{currentRoute=i;stage=0;paint()});b.setAttribute('aria-pressed',String(currentRoute===i));tabs.append(b)});
+  rt.steps.forEach(([name,title,id],i)=>{
+   const b=btn('',()=>{stage=i;paint()});b.append(small('0'+(i+1)+'  '+name),node('strong','',title));b.setAttribute('aria-pressed',String(stage===i));flow.append(b)
+  });
+  const item=r.blocks.find(b=>b.id===rt.steps[stage][2]);
+  if(item){view.append(node('h3','',item.title));content(view,item,r)}
+ }
+ host.append(node('h2','','Путь клиента'),tabs,flow,view);paint()
+}
+const chunks=new Map();
+function loadTexts(i){
+ const part=current('sk-design')?.reader?.[i];if(part==null)return Promise.resolve([]);
+ if(!chunks.has(part))chunks.set(part,sync.read('index/reader-v2-'+part+'.json').catch(e=>{chunks.delete(part);throw e}));
+ return chunks.get(part).then(v=>v[i]||[])
+}
+async function insideChat(host,x){
+ const body=wrap('nested');body.append(small('Открываю материалы…'));host.append(body);
+ try{
+  const items=await loadTexts(x.i);if(!host.isConnected)return;
+  body.replaceChildren();
+  if(!items.length){body.append(small('В этом разделе доступны оригинал переписки и локальные вложения.'));return}
+  for(const [i,[kind,day,txt]] of items.entries()){
+   body.append(fold(kind+' · '+day,h=>{
+    rich(h,txt);
+    const copy=btn('Копировать',async()=>{try{await navigator.clipboard.writeText(txt);copy.textContent='Скопировано'}catch{const t=node('textarea');t.value=txt;h.append(t);t.select()}});
+    h.append(copy)
+   },i===0))
+  }
+ }catch{body.replaceChildren(btn('Повторить загрузку',()=>{body.replaceChildren();insideChat(body,x)}))}
+}
+async function materialIndex(host,r){
+ const list=wrap('nested');host.append(list);
+ try{
+  const data=(await catalog()).filter(x=>x.r&&(x.r===r.id||r.dialogIds?.includes(x.i))&&current('sk-design')?.reader?.[x.i]!=null).sort((a,b)=>b.d.localeCompare(a.d));
+  if(!data.length||!host.isConnected)return;
+  list.append(node('h3','','Материалы из переписок · '+data.length),small('Новые сверху. Внутри — тексты ответов и ваши формулировки. Версии GPT требуют сверки.'));
+  data.forEach((x,i)=>list.append(fold(x.title+' · '+x.d,h=>{insideChat(h,x);const more=wrap('nested');h.append(wrap('tools',btn('Все реплики из ZIP',()=>transcript(more,x)),btn('Вложения',()=>fileRoom(more,null,x))),more)},i===0&&r.blocks.length<=2&&!r.routes)))
+ }catch{list.append(small('Указатель не загрузился. Проверьте доступ к библиотеке.'))}
+}
+
 function room(r){
  document.body.classList.remove('project-open');
  const profile=r.type==='profile',project=r.type==='projects',owner=clients.find(c=>c.id===r.client),el=wrap('page'),navbox=wrap('contents'),article=wrap('paper'),panel=wrap('spread',navbox,article);
@@ -297,7 +428,7 @@ function room(r){
  const route=k=>entry(r,k),gkey=g=>'rd-'+groups.indexOf(g);
  const crumbs=project?[['Проекты',()=>go('projects')],...(owner?[[owner.title,()=>go('projects',owner.id)]]:[]),[r.title]]:[[labels[r.type],()=>go(r.type)]];
  const controls=[btn('Редактировать',()=>recordForm(r,r.type)),btn('Добавить запись',()=>blockForm(r)),btn(project?'Рабочий стол':'Все записи',()=>project?route('classic'):go(r.type,null,null,'classic'))];
- head(r.title,r.notes,controls,crumbs);
+ head(r.title,r.notes,controls,crumbs);if(project&&typeof recordStatus==='function')el.append(wrap('tools',small('Статус проекта'),recordStatus(r)));
  const jump=node('select','rd-picker');jump.setAttribute('aria-label','Оглавление');
  const nav=(t,k,amount='')=>{
   const b=btn(t,()=>route(k)),active=key===k;b.setAttribute('aria-pressed',String(active));
@@ -306,10 +437,10 @@ function room(r){
  };
  jump.onchange=()=>route(jump.value);
  navbox.append(small('СОДЕРЖАНИЕ'));nav('Обзор','');
- for(const g of groups)if(!['Обзор','Главное'].includes(g))nav(g,gkey(g),r.blocks.filter(b=>(b.group||'Заметки')===g).length);
+ for(const g of groups)if(!['Обзор','Главное'].includes(g))nav(g==='Навыки'?'Навыки · скиллы':g,gkey(g),r.blocks.filter(b=>(b.group||'Заметки')===g).length);
  if(r.privateDiary)nav('Личный дневник','diary');if(r.privateArchive)nav('Другие переписки','personal');if(r.id!=='sk-cases')nav('Файлы из ZIP','zip');
  if(!['sk-files','sk-cases'].includes(r.id))nav(r.id==='sk-design'?'Чаты о дизайне':'Переписки','dialogs');
- if(project)navbox.append(btn('Задачи и доска ↗',()=>route('tasks')));
+ if(project){nav('Задачи','tasks');nav('Доска','board')}
  const tools=wrap('tools'),q=query('Искать в материалах',value=>draw(value));tools.append(q);
  el.append(tools,jump,panel);root.append(el);
  function draw(v){
@@ -324,10 +455,15 @@ function room(r){
    sourceChooser(article);return
   }
   const chosen=groups.find(g=>gkey(g)===key);
-  const blocks=r.blocks.filter(x=>{const b=resolve(x);return searching?matches([x.group,b.title,b.notes,b.pages?.map(p=>p.text).join(' '),b.file?.name].join(' '),v):chosen?(x.group||'Заметки')===chosen:true});
+  const blocks=r.blocks.filter(x=>{const b=resolve(x);return searching?matches([x.group,b.title,b.notes,b.sections?.flat().join(' '),b.pages?.map(p=>p.text).join(' '),b.file?.name].join(' '),v):chosen?(x.group||'Заметки')===chosen:true});
   const first=r.blocks[0];
   if(!searching&&!chosen&&first){
-   article.append(small(profile?'ПРОФИЛЬ':'ГЛАВНОЕ'),node('h2','',first.title));content(article,first,r);
+   if(r.routes?.length)routeMap(article,r);
+   else if(project&&r.blocks.length===1)article.append(node('h2','',first.title),node('p','',first.notes));
+   else if(['sk-files','sk-solution','sk-design','sk-study'].includes(r.id)){article.append(node('h2','',first.title),node('p','',first.notes))}
+   else {article.append(small(profile?'ПРОФИЛЬ':'ГЛАВНОЕ'),node('h2','',first.title));content(article,first,r)}
+   if(r.id==='sk-solution'){for(const b of r.blocks.filter(x=>x.solution))article.append(fold(b.title,h=>content(h,b,r)));} 
+   if(r.id==='sk-study'){for(const b of r.blocks.slice(1))article.append(fold(b.title,h=>content(h,b,r),true));return}
    if(r.id==='sk-design'){const log=wrap('nested');article.append(log);showChats(log,r);return}
    if(r.id==='sk-cases'){
     for(const b of r.blocks.slice(1))article.append(fold(b.title,h=>content(h,b,r)));return
@@ -341,30 +477,28 @@ function room(r){
    }
    article.append(menu);if(r.id!=='sk-files')article.append(wrap('tools',btn('Переписки',()=>route('dialogs')),btn('Файлы из ZIP',()=>route('zip'))));else article.append(btn('Все вложения из ZIP',()=>route('zip')));
    if(r.privateDiary)article.append(btn('Здоровье · личный дневник',()=>route('diary')));
+   if(project||r.id==='sk-solution')materialIndex(article,r);
    if(r.related?.length){const links=wrap('tools');for(const id of r.related){const t=current(id);if(t)links.append(btn('↗ '+t.title,()=>entry(t)))}article.append(links)}
    return
   }
   article.append(node('h2','',searching?'Найдено · '+blocks.length:chosen||'Материалы'));
   if(!blocks.length){article.append(node('p','','Попробуй другую формулировку.'));return}
-  if(!searching&&chosen==='Прайсы'&&r.id==='sk-me'&&blocks[1]?.pages){
-   content(article,blocks[0],r);
-   const table=node('table'),tbody=node('tbody');table.append(tbody);
-   for(const audience of [...new Set(blocks.filter(b=>b.file).map(b=>b.title.split(' · ')[0]))]){
-    const tr=node('tr');tr.append(node('th','',audience));for(const b of blocks.filter(b=>b.file&&b.title.startsWith(audience+' · '))){
-     const td=node('td');td.append(btn(b.title.split(' · ')[1],()=>{list.replaceChildren(node('h3','',b.title));assetText(list,b)}));tr.append(td)
-    }tbody.append(tr)
-   }
-   article.append(wrap('scroll',table),list);list.append(node('h3','',blocks[1].title));assetText(list,blocks[1]);return
-  }
+  if(!searching&&chosen==='Прайсы'&&priceView(article,blocks))return;
+  if(!searching&&chosen==='Чтение'&&shelf(article,blocks,r))return;
   const actions=wrap('tools');
   if(blocks.length>1)for(const [txt,open] of [['Развернуть всё',true],['Свернуть всё',false]])actions.append(btn(txt,()=>{for(const d of list.children)d.open=open}));
   article.append(actions,list);
-  for(const [i,b] of blocks.entries())list.append(fold(b.title,h=>content(h,b,r),i===0&&blocks.length<=10))
+  for(const [i,b] of blocks.entries()){
+   const item=resolve(b),pref=b.ref?current(b.ref[0])?.title:'';
+   const d=fold(item.title,h=>content(h,b,r),i===0&&(blocks.length<=10||!!item.file));
+   if(pref||item.file){const count=item.sections?.length||item.contents?.length;d.children[0].append(small([pref,item.file?.name?.split('.').pop().toUpperCase(),count?'Разделов · '+count:''].filter(Boolean).join('  ·  ')))}
+   list.append(d)
+  }
  }
  draw(['zip','dialogs','diary','personal'].includes(key)||r.id==='sk-design'&&!key?'':state.query||'')
 }
 
-const sectionsById={profile:'sk-me',cases:'sk-cases',solutions:'sk-solution','important-files':'sk-files',inbox:'sk-design'};
+const sectionsById={education:'sk-study',profile:'sk-me',cases:'sk-cases',solutions:'sk-solution','important-files':'sk-files',inbox:'sk-design'};
 projectList=function(){return list().some(enabled)?directory(null):oldList()};
 clientPage=function(c){return list().some(enabled)?directory(c):oldClient(c)};
 generic=function(){
@@ -387,7 +521,7 @@ globalSearch=function(initial=''){
   let count=0;
   for(const r of records.filter(enabled)){
    for(const b of r.blocks||[]){
-    if(b.ref||!matches([r.title,b.group,b.title,b.notes,b.pages?.map(x=>x.text).join(' ')].join(' '),q))continue;
+    if(b.ref||!matches([r.title,b.group,b.title,b.notes,b.sections?.flat().join(' '),b.pages?.map(x=>x.text).join(' ')].join(' '),q))continue;
     const hit=btn(r.title+' · '+b.title,()=>{
      close();const groups=[...new Set(r.blocks.map(x=>x.group||'Заметки'))];entry(r,'rd-'+groups.indexOf(b.group||'Заметки'));
      const d=root.querySelectorAll('.rd-paper > .rd-nested > details')[r.blocks.filter(x=>x.group===b.group).indexOf(b)];
