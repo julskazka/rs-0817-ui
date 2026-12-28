@@ -180,7 +180,10 @@ function workspaceView(r,key){
  stages(el,r);
  el.append(article);
  if(r.id==='sk-is-3')playCost(article,r);
- if(r.id==='sk-jg-1'&&current('sk-me'))article.append(wrap('tools',btn('Мои прайсы',()=>openGroup(current('sk-me'),'Прайсы')),btn('Как собрать',()=>entry(current('sk-vibe')||r,'library'))));
+ if(r.id==='sk-jg-1'&&current('sk-me')){
+   const me=current('sk-me');article.append(boxTitle('Мои прайсы'));
+   priceView(article,me.blocks.filter(v=>v.group==='Прайсы'));article.append(wrap('tools',btn('Услуги и опыт',()=>entry(me)),btn('Как собрать',()=>entry(current('sk-vibe')||r,'library'))))
+  }
  if(r.desk?.primary){
   article.append(boxTitle(r.blocks[0].title),desc(r.blocks[0].notes));
   const ideas=r.blocks.filter(b=>b.chain&&b.group===next.group);
@@ -207,13 +210,14 @@ function workspaceView(r,key){
 }
 
 const packs=new Map();
-function sourcesFor(host,r){
+const personalThread=i=>[4,18,23,24,36,38,55,70,80,89,91,92,142,152,153,154,168,178,187,193,286,307,311,315,316,318,351].includes(i);
+function sourcesFor(host,r,personal=false){
  const map=current('sk-design')?.chapters;
  if(!map||Array.isArray(r.dialogIds)&&!r.dialogIds.length)return;
  const out=wrap('nested');
  async function show(){
   try{
-   const data=(await catalog()).filter(x=>(x.r===r.id||r.dialogIds?.includes(x.i))&&map[x.i]).sort((a,b)=>b.d.localeCompare(a.d));
+   const data=(await catalog()).filter(x=>(x.r===r.id||r.dialogIds?.includes(x.i))&&map[x.i]&&(r.id!=='sk-me'||personalThread(x.i)===personal)).sort((a,b)=>b.d.localeCompare(a.d));
    if(!out.isConnected||!data.length)return;
    out.replaceChildren(boxTitle('Тексты и варианты по темам'),small('Фрагменты обсуждений · сначала новые. Ответы GPT требуют сверки.'));
    for(const x of data)out.append(fold(x.title+' · '+dated(x.d),async h=>{
@@ -224,7 +228,7 @@ function sourcesFor(host,r){
      for(const a of items)h.append(fold((a.u?'Юлианна':'GPT')+' · '+a.title,v=>{
       v.append(small(dated(a.d)+' · сообщение '+a.n));
       if(a.parts.length===1)longText(v,a.parts[0][1]);else landing(v,{sections:a.parts},r);
-      const copy=btn('Копировать',async()=>{try{await navigator.clipboard.writeText(a.parts.map(([n,t])=>n+'\n'+t).join('\n\n'));copy.textContent='Скопировано'}catch{copy.textContent='Выделите текст вручную'}});v.append(copy)
+      v.append(btn('Перейти к сообщению из ZIP',()=>{const ref=wrap('nested');v.append(ref);transcript(ref,x,a.id)}));const copy=btn('Копировать',async()=>{try{await navigator.clipboard.writeText(a.parts.map(([n,t])=>n+'\n'+t).join('\n\n'));copy.textContent='Скопировано'}catch{copy.textContent='Выделите текст вручную'}});v.append(copy)
      },items.length===1));
      const extra=wrap('nested');h.append(wrap('tools',btn('Вложения',()=>fileRoom(extra,null,x)),btn('Читать всю ветку из ZIP',()=>transcript(extra,x))),extra)
     }catch{h.replaceChildren(small('Не удалось загрузить раздел.'),btn('Повторить',show))}
@@ -265,7 +269,7 @@ function profileHome(r,key){
   area.append(boxTitle('Мои записи'));
   groupList(area,r,innerPersonal);
   if(r.privateDiary)area.append(tile('Личный дневник','Открыть записи по датам',()=>entry(r,'diary')));
-  if(r.privateArchive)area.append(btn('Личные переписки',()=>entry(r,'personal')))
+  area.append(wrap('tools',btn('Беседы о личном',()=>entry(r,'life-dialogs')),btn('Вложения',()=>entry(r,'life-zip'))));if(r.privateArchive)area.append(btn('Отдельные записи',()=>entry(r,'personal')));sourcesFor(area,r,true)
  }
 }
 function accordion(host,r,blocks,first){
@@ -346,7 +350,7 @@ function oneBlock(r,b){
  if(b.origin?.chat)paper.append(fold('Источник и переписка',async h=>{
   const a=(await catalog()).find(x=>x.id===b.origin.chat);if(!a)return;
   h.append(small(a.title+' · '+(b.origin.date?dated(b.origin.date):'запись встречи')));
-  const v=wrap('nested');h.append(wrap('tools',btn('Реплики из архива',()=>transcript(v,a)),btn('Вложения',()=>fileRoom(v,null,a))),v)
+  const v=wrap('nested');h.append(wrap('tools',btn('Исходное сообщение из ZIP',()=>transcript(v,a,b.origin.message)),btn('Вложения',()=>fileRoom(v,null,a))),v)
  }))
 }
 function special(r){
@@ -354,6 +358,7 @@ function special(r){
  if(k.startsWith('read-')){
   const b=targetBlock(r,k.slice(5));if(b){oneBlock(r,b);return true}
  }
+ if(r.id==='sk-me'&&k==='books-log'){document.body.classList.remove('project-open');head('Беседы о книгах','',[btn('К книгам',()=>openGroup(r,'Чтение'))]);const view=wrap('paper');root.append(wrap('page',view));catalog().then(rows=>{if(!view.isConnected)return;for(const x of rows.filter(x=>[24,178].includes(x.i)))view.append(conversation(x))}).catch(()=>view.append(btn('Повторить',()=>entry(r,k))));return true}
  if(r.id==='sk-me'&&(!k||k==='life')){profileHome(r,k);return true}
  if(r.type==='projects'&&['','overview','path','library'].includes(k)){
   workspaceView(r,k==='overview'?'':k);return true
@@ -491,7 +496,7 @@ async function fileRoom(host,r,chat){
  try{
   const all=await catalog(),{items,byChat}=await attachments();
   if(!host.isConnected||sourceFile!==f)return;
-  const eligible=chat?[chat]:all.filter(x=>x.r&&!current('sk-me')?.privateDiary?.some(a=>a.id===x.id)&&(r.id==='sk-files'||r.id==='sk-design'||x.r===r.id||r.dialogIds?.includes(x.i)));
+  const eligible=chat?[chat]:all.filter(x=>x.r&&(r.id!=='sk-me'||personalThread(x.i)===(state.chapter==='life-zip'))&&!current('sk-me')?.privateDiary?.some(a=>a.id===x.id)&&(r.id==='sk-files'||r.id==='sk-design'||x.r===r.id||r.dialogIds?.includes(x.i)));
   const seen=new Set(),rows=[];
   for(const x of eligible)for(const j of byChat[x.i]||[]){
    if(seen.has(j))continue;seen.add(j);rows.push({...items[j],chat:x.title})
@@ -520,8 +525,8 @@ function sourceChooser(host,after){
  input.onchange=()=>{const f=input.files[0];if(!f)return;sourceFile=f;cache=zipCatalog=null;b.textContent='Отключить ZIP';label.textContent='Архив подключён для этой страницы';after?.()};
  host.append(wrap('tools',input,b,label))
 }
-async function transcript(host,c){
- if(!sourceFile){host.replaceChildren();sourceChooser(host,()=>transcript(host,c));return}
+async function transcript(host,c,origin=''){
+ if(!sourceFile){host.replaceChildren();sourceChooser(host,()=>transcript(host,c,origin));return}
  host.textContent='Читаю сообщения…';
  try{
   const raw=await original(c);if(!raw)throw Error();
@@ -531,17 +536,17 @@ async function transcript(host,c){
   for(const [id,n] of Object.entries(map)){
    const m=n.message;if(!m||!['user','assistant'].includes(m.author?.role)||m.metadata?.is_visually_hidden_from_conversation||m.recipient&&m.recipient!=='all'||!['text','multimodal_text'].includes(m.content?.content_type))continue;
    const s=(m.content.parts||[m.content.text]).map(p=>typeof p==='string'?p:p?.text||'').join('\n').trim();
-   if(s)rows.push([m.create_time||0,m.author.role==='user'?'Я':'GPT',s,main.has(id)])
+   if(s)rows.push([m.create_time||0,m.author.role==='user'?'Я':'GPT',s,main.has(id),id])
   }
-  rows.sort((a,b)=>a[0]-b[0]);let page=0,branch=false,newest=true;
+  rows.sort((a,b)=>a[0]-b[0]);let page=0,branch=false,newest=true,locate=!!origin;
   const filter=node('select','rd-search');filter.setAttribute('aria-label','Что показать в переписке');
   const tests=[['Все сообщения',()=>true],['Мои сообщения',a=>a[1]==='Я'],['Ответы GPT',a=>a[1]==='GPT'],['Итоги и версии',a=>/итог|финальн|согласован|готов[ао]|актуальн|зафиксир|утвержд|верси[яию]/i.test(a[2])],['Правки и требования',a=>a[1]==='Я'&&/хочу|нужно|важно|убери|не надо|измен|исправ|оставь|замен|сдела|давай/i.test(a[2])],['Файлы и ссылки',a=>/https?:|sandbox:|\.(pdf|docx|xlsx|md|zip|html|jpg|png|webp)\b/i.test(a[2])]];
   for(const [i,v] of tests.entries()){const opt=node('option','',v[0]);opt.value=i;filter.append(opt)}
   const list=wrap('messages'),q=node('input','rd-search'),bar=wrap('tools');q.placeholder='Искать в сообщениях';q.type='search';
   function draw(){
-   const hits=rows.filter(a=>a[3]!==branch&&tests[+filter.value||0][1](a)&&matches(a[2],q.value));if(newest)hits.reverse();page=Math.max(0,Math.min(page,Math.ceil(hits.length/8)-1));
+   const hits=rows.filter(a=>a[3]!==branch&&tests[+filter.value||0][1](a)&&matches(a[2],q.value));if(newest)hits.reverse();if(locate){const at=hits.findIndex(a=>a[4]===origin);if(at>=0)page=Math.floor(at/8);locate=false}page=Math.max(0,Math.min(page,Math.ceil(hits.length/8)-1));
    bar.replaceChildren(btn('←',()=>{page--;draw()}),small(hits.length?(page*8+1)+'–'+Math.min(hits.length,page*8+8)+' из '+hits.length:'Нет сообщений'),btn('→',()=>{page++;draw()}),btn(newest?'Сначала ранние':'Сначала новые',()=>{newest=!newest;page=0;draw()}),btn(branch?'Основная ветка':'Другие ветки',()=>{branch=!branch;page=0;draw()}));list.replaceChildren();
-   for(const a of hits.slice(page*8,page*8+8))list.append(fold(a[1]+' · '+a[2].slice(0,70),el=>longText(el,a[2])))
+   for(const a of hits.slice(page*8,page*8+8)){const pinned=a[4]===origin;const row=fold((pinned?'ИСТОЧНИК · ':'')+a[1]+' · '+(a[0]?new Date(a[0]*1000).toLocaleDateString('ru-RU')+' · ':'')+a[2].slice(0,70),el=>longText(el,a[2]),pinned);list.append(row);if(pinned)requestAnimationFrame(()=>row.scrollIntoView({block:'start'}))}
   }
   filter.onchange=q.oninput=()=>{page=0;draw()};host.replaceChildren(q,filter,bar,list);draw()
  }catch{host.textContent='Не удалось прочитать этот диалог. Нужен исходный ZIP экспорта от 28 декабря.';sourceChooser(host)}
@@ -576,7 +581,7 @@ async function showChats(host,r){
  host.textContent='Открываю указатель…';
  try{
   const all=await catalog();if(!host.isConnected)return;
-  const rows=all.filter(x=>x.r&&(r.id==='sk-design'&&state.chapter!=='dialogs'?true:x.r===r.id||r.dialogIds?.includes(x.i))&&!current('sk-me')?.privateDiary?.some(a=>a.id===x.id));
+  const rows=all.filter(x=>x.r&&(r.id!=='sk-me'||personalThread(x.i)===(state.chapter==='life-dialogs'))&&(r.id==='sk-design'&&state.chapter!=='dialogs'?true:x.r===r.id||r.dialogIds?.includes(x.i))&&!current('sk-me')?.privateDiary?.some(a=>a.id===x.id));
   const q=node('input','rd-search'),list=wrap('nested');q.type='search';q.placeholder='Найти по названию или фрагменту';
   host.replaceChildren(node('h2','',r.id==='sk-design'&&state.chapter!=='dialogs'?'Указатель экспорта':'Переписки'),node('p','',r.id==='sk-design'&&!state.chapter?'Диалогов в экспорте · '+all.length+'. В общем поиске '+rows.length+'. В профиле отдельно · '+((current('sk-me')?.privateDiary?.length||0)+(current('sk-me')?.privateArchive?.length||0))+'. Вне отбора · '+all.filter(x=>!x.r&&!current('sk-me')?.privateArchive?.some(a=>a.i===x.i)).length:'Фрагменты для поиска. Последний ответ может быть черновиком.'),q,list);
   sourceChooser(host);
@@ -659,10 +664,10 @@ function priceView(host,records){
   return {label,full,short,prices}
  });
  if(!pairs.length||pairs.some(p=>!p.full||!p.prices.length))return false;
- const bar=wrap('switch'),table=wrap('rates'),download=wrap('tools'),info=wrap('sheet');let audience=0,step=-1;
+ const bar=wrap('switch'),table=wrap('rates'),download=wrap('tools'),info=wrap('sheet');let [audience,step]=memory.get('rates')||[0,-1];if(!pairs[audience])audience=0;
  host.append(bar,table,download,info);if(pairs.length>1){host.append(fold('Сравнение по услугам · внутренние цены',h=>{const tbl=node('table');for(let j=-1;j<pairs[0].prices.length;j++){const tr=node('tr');tr.append(node(j===-1?'th':'td','',j===-1?'Услуга':pairs[0].prices[j][2]));for(const p of pairs)tr.append(node(j===-1?'th':'td','',j===-1?p.label:p.prices[j]?.[3]||'Уточнить'));tbl.append(tr)}h.append(wrap('scroll',tbl))}))}
  const paint=()=>{
-  const {short,full,prices}=pairs[audience];
+  const {short,full,prices}=pairs[audience];memory.set('rates',[audience,step]);
   bar.replaceChildren();table.replaceChildren();download.replaceChildren();info.replaceChildren();
   pairs.forEach(({label},i)=>{const tab=btn(label,()=>{audience=i;paint()});tab.setAttribute('aria-pressed',String(i===audience));bar.append(tab)});
   prices.forEach((m,i)=>{
@@ -672,7 +677,22 @@ function priceView(host,records){
   const more=wrap('tools');
   for(const [i,p] of full.pages.entries())if(i>=8)more.append(btn(p.label,()=>{step=i-2;paint();info.scrollIntoView?.({block:'nearest'})}));
   if(step<0){info.append(small('Выберите услугу для просмотра условий.'),more)}
-  else {const p=full.pages[step+2];if(p){info.append(node('h3','',p.label));rich(info,p.text.replace(/([а-яё,])\n([а-яё])/g,'$1 $2'))}info.append(more,btn('Свернуть условия',()=>{step=-1;paint()}))}
+  else {const p=full.pages[step+2];if(p){
+    info.append(node('h3','',p.label));
+    const chunks=p.text.split(/^(.*?[ \t]+от[ \t]+[\d \u00a0]+₽)[ \t]*$/gm);
+    const intro=chunks[0].split('\n').filter((v,i)=>i||v.trim()!==p.label).join('\n');
+    const show=txt=>rich(info,txt.replace(/([а-яё,])\n([а-яё])/g,'$1 $2'));
+    if(chunks.length>1){
+     for(let n=1;n<chunks.length;n+=2){
+      const [_,t,rate]=chunks[n].match(/^(.*?)[ \t]+(от[ \t]+[\d \u00a0]+₽)$/)||[null,chunks[n],''];
+      info.append(wrap('money',node('strong','',t),node('b','',rate)));
+      show(chunks[n+1].trim())
+     }
+     if(intro.trim()){info.append(node('h3','','Что входит'));show(intro)}
+    }else show(intro);
+    const sample=['sk-ap-1',null,'sk-ak-1','sk-loons-6','sk-vo-1','sk-loons-4'][step];
+    if(current(sample))info.append(btn('Пример · '+current(sample).title,()=>entry(current(sample))))
+   }info.append(more,btn('Свернуть условия',()=>{step=-1;paint()}))}
   for(const doc of [short,full]){const group=wrap('fileLink');group.append(small(doc.title));media(group,doc.file);download.append(group)}
  };
  paint();host.append(fold('Читать прайсы целиком',h=>{for(const p of pairs)for(const doc of [p.short,p.full])h.append(fold(doc.title,inside=>content(inside,doc,current('sk-me'))))}));return true
@@ -727,7 +747,7 @@ function bookDiary(host,blocks,r){
   }
   const shown=eligible.filter(b=>status==='Все'||b.state===status);count.textContent='Найдено · '+shown.length;
   for(const x of shown){
-   const row=fold(x.title,h=>{if(x.x?.aliases)h.append(desc(x.x.aliases));for(const v of x.x?.quotes||[]){if(v.spoiler)h.append(fold('Спойлер · '+dated(v.date),host=>host.append(desc(v.text))));else h.append(small('Моя запись · '+dated(v.date)),desc(v.text))}h.append(desc(x.note==='—'?'Отдельного отзыва в этой записи нет.':x.note),small(x.b.source||x.b.title),btn('Переписки о книгах',()=>entry(r,'dialogs')))});
+   const row=fold(x.title,h=>{if(x.x?.aliases)h.append(desc(x.x.aliases));for(const v of x.x?.quotes||[]){if(v.spoiler)h.append(fold('Спойлер · '+dated(v.date),host=>host.append(desc(v.text))));else h.append(small('Моя запись · '+dated(v.date)),desc(v.text))}h.append(desc(x.note==='—'?'Отдельного отзыва в этой записи нет.':x.note),small(x.b.source||x.b.title),btn('Беседы о книгах',()=>entry(r,'books-log')))});
    row.children[0].append(small([x.author==='—'?'':x.author,x.state,x.x?.tag,x.impression?x.note:''].filter(Boolean).join(' · ')));list.append(row)
   }
   if(!shown.length)list.append(desc('По этим условиям книг не найдено.'));
@@ -837,20 +857,20 @@ function room(r){
   const opt=node('option','',t);opt.value=k;opt.selected=active;jump.append(opt)
  };
  jump.onchange=()=>route(jump.value);
- navbox.append(small('СОДЕРЖАНИЕ'));const personal=r.id==='sk-me'&&(privateGroup(groups.find(g=>gkey(g)===key))||['diary','personal'].includes(key));nav(personal?'Личное':project?'Все темы':'Обзор',personal?'life':project?'library':'');
+ navbox.append(small('СОДЕРЖАНИЕ'));const personal=r.id==='sk-me'&&(privateGroup(groups.find(g=>gkey(g)===key))||['diary','personal','life-zip','life-dialogs'].includes(key));nav(personal?'Личное':project?'Все темы':'Обзор',personal?'life':project?'library':'');
  const follow=r.id==='sk-files'?['Резюме','Прайсы','Исходники','Документы проектов','Навыки','Личные документы','Картинки']:r.id==='sk-me'?['Знакомство','Мой мир','Чтение','Семья','Личное','Распаковка · 14 глав','Резюме и работа','Прайсы']:[];
  const menuGroups=[...new Set([...follow.filter(g=>groups.includes(g)),...groups])];
  for(const g of menuGroups)if((project||!['Обзор','Главное'].includes(g))&&(r.id!=='sk-me'||personal===privateGroup(g)))nav(g==='Навыки'?'Навыки · скиллы':g,gkey(g),r.blocks.filter(b=>(b.group||'Заметки')===g).length);
- if(personal&&r.privateDiary)nav('Личный дневник','diary');if(personal&&r.privateArchive)nav('Другие переписки','personal');if(r.id!=='sk-cases')nav('Файлы из ZIP','zip');
- if(!['sk-files','sk-cases'].includes(r.id))nav(r.id==='sk-design'?'Чаты о дизайне':'Переписки','dialogs');
+ if(personal&&r.privateDiary)nav('Личный дневник','diary');if(personal&&r.privateArchive)nav('Другие переписки','personal');if(r.id!=='sk-cases')nav('Файлы из ZIP',personal?'life-zip':'zip');
+ if(!['sk-files','sk-cases'].includes(r.id))nav(r.id==='sk-design'?'Чаты о дизайне':'Переписки',personal?'life-dialogs':'dialogs');
  if(r.id==='sk-me')nav(personal?'Я в работе':'Личное',personal?'':'life');
- const tools=wrap('tools'),q=query('Искать в материалах',value=>draw(value));tools.append(q);
+ const tools=wrap('tools'),q=query(personal?'Искать в личных записях':'Искать в материалах',value=>draw(value));tools.append(q);
  el.append(tools,jump,panel);root.append(el);
  function draw(v){
   article.replaceChildren();
   const list=wrap('nested'),searching=!!v.trim();
-  tools.hidden=['zip','dialogs','diary','personal'].includes(key)||r.id==='sk-design'&&!key;if(key==='zip'){fileRoom(article,r);return}
-  if(!searching&&key==='dialogs'){showChats(article,r);return}
+  tools.hidden=['zip','dialogs','life-zip','life-dialogs','diary','personal'].includes(key)||r.id==='sk-design'&&!key;if(key==='zip'||key==='life-zip'){fileRoom(article,r);return}
+  if(!searching&&(key==='dialogs'||key==='life-dialogs')){showChats(article,r);return}
   if(!searching&&key==='personal'&&r.privateArchive){article.append(node('h2','','Другие переписки'),small('Записи вне общего поиска. Реквизиты в библиотеку не переносились.'),list);for(const a of r.privateArchive)list.append(conversation(a));sourceChooser(article);return}
   if(!searching&&key==='diary'&&r.privateDiary){
    article.append(node('h2','','Личный дневник'),node('p','','Записи из прошлых разговоров. Только для личного просмотра.'),list);
@@ -905,7 +925,7 @@ function room(r){
    list.append(d)
   }
  }
- draw(['zip','dialogs','diary','personal'].includes(key)||r.id==='sk-design'&&!key?'':state.query||'')
+ draw(['zip','dialogs','life-zip','life-dialogs','diary','personal'].includes(key)||r.id==='sk-design'&&!key?'':state.query||'')
 }
 
 const sectionsById={education:'sk-study',profile:'sk-me',cases:'sk-cases',solutions:'sk-solution','important-files':'sk-files',inbox:'sk-design'};
@@ -918,7 +938,7 @@ generic=function(){
 detail=function(r){
  if(!enabled(r)&&!(r.type==='projects'&&!r.archived&&current('sk-design')))return oldDetail(r);
  if(!Array.isArray(r.blocks))return oldDetail(r);
- if(!state.chapter||/^(rd-|read-)/.test(state.chapter)||['life','diary','dialogs','zip','personal','library','path','overview'].includes(state.chapter))return room(r);
+ if(!state.chapter||/^(rd-|read-)/.test(state.chapter)||['books-log','life','life-zip','life-dialogs','diary','dialogs','zip','personal','library','path','overview'].includes(state.chapter))return room(r);
  if(r.type==='projects')return toolsPage(r);
  oldDetail(r);root.prepend(btn('← Вернуться к материалам',()=>entry(r)))
 };
