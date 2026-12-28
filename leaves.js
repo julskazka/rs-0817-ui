@@ -251,7 +251,7 @@ const leaves=(()=>{
    if(!results.childElementCount)results.append(p('В записи нет совпадений.'))
   }
   draw();
-  if(pieces.length<4)search.remove();
+  revision.note(r,aside,results,search);if(pieces.length<4)search.remove();
   if(sources.children.length)main.append(sources);
   if(aside.children.length)host.append(box('split',main,aside));else host.append(main)
  }
@@ -274,7 +274,7 @@ const leaves=(()=>{
   const refs=box('row'),source=cfg().caseLinks?.[r.id];
   if(source&&get(source[1]))refs.append(link(...source));
   for(const k of r.details?.relatedIds||[])if(get(k)&&k!==source?.[1])refs.append(link(titleFor(get(k)),k));
-  if(refs.children.length)panel.append(refs);
+  revision.study(r,panel);if(refs.children.length)panel.append(refs);
   host.append(panel);
   if(featured)host.append(featured);
   const src=fold('Оригиналы и описание',p(r.notes));
@@ -382,7 +382,7 @@ const leaves=(()=>{
    const [name,key,prices]=desk.prices[audience],title=desk.services[service],cost=(prices[service]*1000).toLocaleString('ru')+' ₽';
    const detail=btn('Состав работ',()=>folio.show(key+'Full',service+3),'pale');
    quote.replaceChildren(tag(name+(audience===2?' · внутренний расчёт':'')),h(title,'h3'),e('strong','amount','от '+cost),box('row',detail,btn('Условия',()=>folio.show(key+'Full',11),'pale')));
-   if(audience===2)quote.append(p('До отправки клиенту согласовать роли и итоговую цену.','caution'));
+   revision.variant(quote,service,audience);if(audience===2)quote.append(p('До отправки клиенту согласовать роли и итоговую цену.','caution'));
    definition.querySelector('.lv-hint')?.remove();definition.append(p((audience===1?desk.edition.charges[1]+' ':'')+v.proposal[service],'hint'))
   }
   draw();
@@ -575,13 +575,18 @@ const leaves=(()=>{
   const data=r.space,t=data.topics.find(a=>a.id===key)||data.custom.find(a=>a.id===key);
   if(!t)return;
   const token=(data.topics.includes(t)?'t:':'c:')+key;
-  const pos=book.sections.findIndex(s=>[...s.open,...s.full].includes(token));
+  const pos=book.readingMap?.[key]??book.sections.findIndex(s=>[...s.open,...s.full].includes(token));
   const translated=host.querySelector('.pv-head');
-  if(!translated||pos===-1)return;
+  if(!translated)return;
+  if(pos===-1){
+    if(key.endsWith('-directory')||key==='leg-pages')translated.after(box('relation',link('Открыть материалы по темам',r.id,'materials')));
+    return
+  }
   const section=book.sections[pos],siblings=[...new Set(section.open.concat(section.full))].filter(k=>k!==token&&/^[tc]:/.test(k)).map(k=>collectionBook.resolve(r,k)).filter(z=>z&&!z.archived);
   const dest=btn(box('linkbody',box('short',tag('В теме'),e('strong','',section.title)),icon('arrow')),()=>jump(r.id,'shelf-'+pos),'line');
   const group=box('relation',dest);
-  if(section.summary&&section.summary!==t.notes)group.append(p(section.summary,'hint'));
+  const focus=desk.revisionNotes?.topics?.[r.id+'/'+pos];
+  if(focus)group.append(p(focus[0]+' '+focus[1],'hint'));else if(section.summary&&section.summary!==t.notes)group.append(p(section.summary,'hint'));
   translated.after(group);
   if(siblings.length){
    const options=fold('Связанные записи · '+siblings.length,...siblings.map(z=>link(z.title,r.id,z.id)));

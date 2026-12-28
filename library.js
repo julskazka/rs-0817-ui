@@ -79,7 +79,11 @@ const library=(()=>{
  function design(key,tab=0,r=null){
    const d=desk.design[key],section=d.tabs[tab]||d.tabs[0],names=Object.keys(desk.design);
    if(!d.tabs[tab])tab=0;
-   const change=(k,i)=>go('important-files',null,null,k+(i?'-'+i:''));
+   const change=(k,i)=>{
+    const index=r?desk.revisionNotes?.designKeys?.[r.id+'/'+k]:null;
+    if(index!=null)return route(r,'shelf-'+index+(i?'-art-'+i:''));
+    go('important-files',null,null,k+(i?'-'+i:''))
+   };
    const crumbs=[['Важные файлы',()=>go('important-files')],['Дизайн']];
    if(r)crumbs.unshift([titleFor(r),()=>route(r)]);
    head(d.title,'',[],crumbs);
@@ -96,6 +100,14 @@ const library=(()=>{
     if(section.formats)text.append(fold('Дополнительный формат',attachments(section.formats)));
     if(section.refs)text.append(fold('Для восстановления',attachments(section.refs)));
     if(section.images)body.append(attachments(section.images,true))
+   }
+   if(r&&desk.revisionNotes){
+    const i=desk.revisionNotes.designKeys[r.id+'/'+key];
+    if(i!=null){const route=desk.revisionNotes.topics[r.id+'/'+i];
+     const source=stack('designSource');folio.cite(r,i,source);
+     if(route&&tab===0)source.prepend(node('p','rv-copy',route[1]));
+     if(source.children.length)view.append(source)
+    }
    }
    root.append(view)
  }

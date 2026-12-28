@@ -283,7 +283,7 @@ function readingShelf(type){
  q.placeholder=type==='cases'?'Найти кейс или результат':'Найти инструмент или решение';
  q.setAttribute('aria-label',q.placeholder);
  bar.append(q);if(type!=='solutions'||!desk.design)bar.append(st);root.append(bar,list);
- if(type==='cases'&&desk.cases){if(items.length&&items.every(i=>i.status==='На проверке'))list.before(node('p','fo-disclaimer','Все кейсы пока на проверке. Можно посмотреть страницы и скачать PDF каждого кейса.'));list.classList.add('at-gallery');bar.append(button('Мои прайсы',atlas.goPrices));const extra=node('div','at-pages');root.append(extra);const more=atlas.fold(extra,'Обложка и общая аналитика');more.ontoggle=()=>{if(more.open&&!extra.children.length)extra.append(atlas.picture(1,'Обложка',true),atlas.picture(16,'Аналитика',true))}}
+ if(type==='cases'&&desk.cases){if(items.length&&items.every(i=>i.status==='На проверке'))list.before(node('p','fo-disclaimer','Все кейсы пока на проверке. Можно посмотреть страницы и скачать PDF каждого кейса.'));list.classList.add('at-gallery');bar.append(button('Мои прайсы',atlas.goPrices));const extra=node('div','at-pages');root.append(extra);const more=atlas.fold(extra,'Обложка и общая аналитика');more.ontoggle=()=>{if(more.open&&!extra.children.length)extra.append(atlas.picture(1,'Обложка',true),atlas.picture(10,'Сравнение четырёх вебинаров',true),atlas.picture(16,'Аналитика',true))}}
  function draw(){
   list.replaceChildren();
   for(const r of items.filter(x=>(filter(x)||filter({title:[(x.tags||[]).toString(),desk.caseTopics?.[x.id.split('-').at(-1)],desk.tagsByCase?.[x.id.split('-').at(-1)]].join(' ')}))&&(!st.value||st.value===(x.status||'Не задан')))){
@@ -294,6 +294,7 @@ function readingShelf(type){
    else if(hint&&hint!==r.title)label.append(node('small','',hint));
    b.append(label,node('small','',r.status==='Не задан'?'':r.status),icon('arrow'));b.onclick=()=>go(type,null,r.id);list.append(type==='cases'?atlas.gallery(r,b):b)
   }
+  if(type==='cases'&&!st.value)revision.portfolio(list,state.query);
   if(type==='solutions'&&!st.value){
    const recordsOnly=[...list.children];list.replaceChildren();collectionBook.cross(type,list,state.query);
    if(recordsOnly.length)list.append(node('h2','lb-title','Инструменты и идеи'),...recordsOnly)
@@ -382,7 +383,7 @@ function hasTerms(s,ts){
  if(!ts.length)return true;
  let raw=termCache.get(s);
  if(raw==null){raw=normalizeQuery(s).replace(/питч/g,'pitch').replace(/спикерфест/g,'speakerfest').replace(/нотибот/g,'notibot');
- if(termCache.size>6000)termCache.clear();termCache.set(s,raw)}
+ if(termCache.size>18000)termCache.clear();termCache.set(s,raw)}
  return ts.every(t=>/^\d{3,}$/.test(t)?(' '+raw+' ').includes(' '+t+' '):t==='анн'?/(^| )(анн[а-я]*|ан[яеи]|аней)( |$)/.test(raw):raw.includes(t))
 }
 const savedNav=(()=>{
@@ -464,7 +465,7 @@ function globalSearch(initial=''){
    const label=normalizeQuery(title),top=label+' '+ctx;
    let score=label===raw?100:hasTerms(label,exact)?75:hasTerms(top,exact)?54:hasTerms(top+' '+words,exact)?18:0;
    if(!score&&exact.length===1&&!/^\d+$/.test(exact[0])&&exact[0].length>=4&&label.split(' ').some(w=>nearWord(w,exact[0])))score=10;
-   if(!score||key&&seen.has(key))return;if(key)seen.add(key);
+   if(!score||key&&seen.has(key))return;if(key&&bonus>=0)seen.add(key);
    hits.push({title,ctx,run,score:score+bonus+(label===raw&&bonus>=0?240:0)})
   }
   library.designSearch(ts,add);
@@ -517,7 +518,7 @@ function globalSearch(initial=''){
     if(x.archived)continue;
     if(source&&library.classify(r,x)?.related&&(!x.text||hasTerms([x.title,x.url].join(' '),ts)))continue;
     const a=pages.get(x.id),main=currentFiles(r,x);
-    add(displayFile(r,x),(main?x.finalVersion?'Итог · ':'Материал · ':'История · ')+ctx,[x.title,x.notes,x.text,x.presentation?.summary,a?.keywords,a?.summary,x.url].join(' '),()=>window.SkazkaOpenMaterial(r.id,x.id,source),x.finalVersion?14:main?0:-100,x.url||'')
+    add(displayFile(r,x),(main?x.finalVersion?'Итог · ':'Материал · ':'История · ')+ctx,[x.title,x.notes,x.text,x.presentation?.summary,a?.keywords,a?.summary,x.url].join(' '),()=>window.SkazkaOpenMaterial(r.id,x.id,source),main?(x.finalVersion?14:0):-110,x.url||'')
    }
   }
   folio.excerptIndex(ts,add,q.value);

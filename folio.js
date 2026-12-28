@@ -68,7 +68,7 @@ const folio=(()=>{
     const label=meta.sections.find(x=>x[0]===i)?.[1];
     choice.append(new Option((label?i+' · '+label:'Стр. '+i+' из '+num),i))
    }
-   const original=pdf?action('Оригинал PDF',()=>preview(meta,j)):atlas.file({url:origin+meta.path},/\.html?$/i.test(meta.name)?'Посмотреть макет':'Исходный файл');
+   const original=pdf?action('Оригинал PDF',()=>preview(meta,j)):atlas.file({url:meta.originalUrl||origin+meta.path},/\.html?$/i.test(meta.name)?'Посмотреть макет':'Исходный файл');
    const local=el('input','find');local.type='search';local.placeholder='Поиск по документу';local.setAttribute('aria-label',local.placeholder);
    const prev=action('←',()=>draw(j-1),'step'),next=action('→',()=>draw(j+1),'step');
    prev.setAttribute('aria-label','Предыдущая страница');next.setAttribute('aria-label','Следующая страница');
@@ -106,7 +106,10 @@ const folio=(()=>{
     if(meta.audience&&j===1)body.append(text(meta.audience,'disclaimer'));
     if(num>1)body.append(el('small','kicker',meta.sections.filter(x=>x[0]<=j).at(-1)?.[1]||meta.title,' · ',String(j),' / ',String(num)));
     paint(docs[id][j-1]||'На этой странице нет распознанного текста. Открой оригинал.');
-    if(num>1)body.append(row('paging',action('Назад',()=>draw(j-1)),text(j+' / '+num),action('Дальше',()=>draw(j+1))));
+    if(num>1){
+     const back=action('Назад',()=>draw(j-1)),forward=action('Дальше',()=>draw(j+1));back.disabled=j===1;forward.disabled=j===num;
+     body.append(row('paging',back,text(j+' / '+num),forward))
+    }
     if(reset){pane.scrollTop=0;dlg.scrollTop=0}
    }
    function find(){
@@ -115,13 +118,16 @@ const folio=(()=>{
     const list=pages.flatMap((t,i)=>hasTerms(t,terms)?[i+1]:[]);
     if(!list.length){results.append(text('Нет совпадений. Попробуй часть слова.'));draw(j,false);return}
     results.append(text('Страниц с совпадениями · '+list.length));
-    for(const no of list)results.append(action('Стр. '+no,()=>draw(no)));
+    for(const no of list){
+      const chapter=meta.sections?.find(x=>x[0]===no)?.[1];
+      const btn=action('Стр. '+no,()=>draw(no));if(chapter)btn.title=chapter;results.append(btn)
+    }
     draw(list.includes(j)?j:list[0],false)
    }
    choice.onchange=()=>draw(Number(choice.value));local.oninput=find;local.value=term;
    const cleanup=()=>{if(dlg.open){if(area.isConnected)dlg.addEventListener('close',cleanup,{once:true});return}if(new URL(location.href).searchParams.get('doc')===id)pins(null,null)};
    dlg.addEventListener('close',cleanup,{once:true});
-   draw(j);load().then(()=>{if(!area.isConnected)return;draw(j);if(term)find()}).catch(()=>{if(area.isConnected)body.replaceChildren(text('Текст не загрузился.'),action('Повторить',()=>show(id,j,term)))})
+   draw(j);load().then(()=>{if(!area.isConnected)return;draw(j);if(term){find();const match=body.querySelector('mark');if(match)match.scrollIntoView({block:'center'})}}).catch(()=>{if(area.isConnected)body.replaceChildren(text('Текст не загрузился.'),action('Повторить',()=>show(id,j,term)))})
  }
  function profile(r,page,partner,work,ability,full,resources){
   const d=cfg();if(!d.dossier)return;
@@ -135,7 +141,7 @@ const folio=(()=>{
   for(const [id,el] of Object.entries({partner,work,ability,full})){
    const bar=row('inline');cite(r,id,bar);if(id==='partner')lead.after(bar);else el.querySelector('h2')?.after(bar)
   }
-  work.prepend(row('cites',docLink('person',1,'Читать распаковку для Ани'),docLink('profile',1,'Полный профиль')));
+  revision.profile(partner,lead,full);work.prepend(row('cites',docLink('person',1,'Читать распаковку для Ани'),docLink('profile',1,'Полный профиль')));
   const first=page.querySelector('.dk-hero');if(first)first.append(docLink('person',1,'Распаковка для Ани · 18 страниц'));
   const section=full.querySelector('.dk-thread');
   if(section)section.before(text('Ниже — переписка 20 декабря. Обе части обсуждения с Аней можно читать постранично.','disclaimer'));
@@ -169,7 +175,7 @@ const folio=(()=>{
    });
    const conditions=row('terms',...e.terms.map(([title,copy])=>row('term',el('strong','',title),text(copy))));
    wrap.querySelector('.at-price-grid').before(tools);
-   wrap.querySelector('.at-price-grid').after(conditions);focus(-1)
+   wrap.querySelector('.at-price-grid').after(conditions);focus(-1);revision.rates(wrap,conditions);revision.table(wrap,conditions)
  }
  function trail(r,pane){
   const ps=cfg().projects?.[r.id]?.paths;if(!ps?.length)return;
@@ -254,7 +260,7 @@ const folio=(()=>{
   }
  }
  function find(ts,add,q){
-   const e=cfg(),raw=normalizeQuery(q);leaves.yearSearch(add,ts,q);
+   revision.index(add);const e=cfg(),raw=normalizeQuery(q);leaves.yearSearch(add,ts,q);
    if(!e.version)return;
    for(const [type,groups] of Object.entries(desk.catalog||{}))for(const [category,title,desc,id,k] of groups){
     if(!rec(id)&&id!=='@cases')continue;
@@ -271,7 +277,7 @@ const folio=(()=>{
  }
  function localSearch(r,ts,add){
    if(!cfg().docs||!ts.length)return;
-   const matches=new Set();
+   revision.index(add,r.id);const matches=new Set();
    for(const [k,values] of Object.entries(cfg().sources))if(k.startsWith(r.id+'/'))for(const [id,no,title] of values){
     matches.add(id);add(title,cfg().docs[id].title,'',()=>show(id,no),3)
    }
