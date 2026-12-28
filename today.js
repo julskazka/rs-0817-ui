@@ -23,8 +23,12 @@
   const {records,index}=await window.SkazkaData.load(),live=records.filter(x=>!x.archived),projects=live.filter(r=>r.type==='projects');
   const name=r=>index.readingGuide?.[r.id]?.original===r.title?index.readingGuide[r.id].title:r.title;
   const tasks=projects.flatMap(r=>(r.space?.tasks||[]).filter(t=>!t.archived&&t.status!=='Отложено').map(t=>({r,title:t.title,due:t.due,status:t.status,done:t.status==='Готово',href:url('projects',r,'tasks',t.id)})));
-  for(const x of live.filter(x=>x.type==='tasks'))tasks.push({r:x,title:x.title,done:x.status==='Готово'||x.details?.done,status:x.status,due:x.details?.dueDate,href:url('tasks',x)});
-  const pending=tasks.filter(t=>!t.done);
+  for(const x of live.filter(x=>x.type==='tasks'))tasks.push({r:x,title:x.title,done:x.status==='Готово'||x.details?.done,status:x.status,due:x.due||x.details?.dueDate,href:url('tasks',x)});
+  const pending=tasks.filter(t=>!t.done&&t.status!=='Отложено');
+  const summary=(type,id,accept)=>live.filter(r=>r.type===type&&!r.details?.catalogId).reduce((n,r)=>n+(r.id===id?(r.blocks||[]).slice(1).filter(accept).length:1),0);
+  const cases=summary('cases','sk-cases',()=>true),solutions=summary('solutions','sk-solution',b=>b.solution),files=summary('important-files','sk-files',b=>!['Компетенции','Дизайн','Правила сборки','Воронки'].includes(b.group));
+  const active=projects.filter(r=>r.status==='В работе'),unknown=projects.filter(r=>!r.status||r.status==='Не задан');
+  const inbox=live.find(r=>r.id==='sk-design')?.dialogCount;
   const period=find('#period');period.value='all';try{const val=sessionStorage.getItem('sk-period');if([...period.options].some(x=>x.value===val))period.value=val}catch{}
   function focus(){
    const p=period.value,today=new Date(),first=new Date(today),last=new Date(today);
@@ -33,13 +37,15 @@
    const group=tasks.filter(x=>p==='all'||(x.due&&x.due>=iso(first)&&x.due<=iso(last)));
    const todo=group.filter(x=>!x.done).sort((a,b)=>Number(b.status==='В работе')-Number(a.status==='В работе')||(a.due||'9999').localeCompare(b.due||'9999'));
    const done=group.length-todo.length,percent=group.length?Math.round(done*100/group.length):null;
-   find('#focusTitle').textContent=group.length?'Готово '+done+' из '+group.length:'Нет задач со сроком в этом периоде';
+   find('#focusTitle').textContent=group.length?'Готово '+done+' из '+group.length:p==='all'?'Задач в планировщике пока нет':'На этот период задач со сроком нет';
+   find('#progress').parentElement.hidden=!group.length;
    find('#progress').value=percent||0;find('#percent').textContent=percent==null?'—':percent+'%';
    const list=find('#taskList');list.replaceChildren();
    for(const t of todo.slice(0,2)){
     const a=link(t.title,t.href);if(t.r.type==='projects')a.append(node('small','home-project',name(t.r)));a.title=[name(t.r),t.status,t.due].filter(Boolean).join(' · ');list.append(a)
    }
-   list.append(link('Все открытые задачи · '+pending.length,url('tasks'),'home-entry home-all'))
+   if(!group.length&&p==='all'){list.append(link('Добавить задачу →',url('tasks')+'&new=1','home-entry home-all'));if(unknown.length)list.append(link('Проекты без статуса · '+unknown.length,url('projects',null,'unset'),'home-entry home-all'))}
+   else list.append(link(pending.length?'Все открытые задачи · '+pending.length:'Открыть планировщик',url('tasks'),'home-entry home-all'))
   }
   period.onchange=()=>{try{sessionStorage.setItem('sk-period',period.value)}catch{}focus()};focus();
   const sorted=live.slice().sort((a,b)=>date(b.updatedAt)-date(a.updatedAt));
@@ -62,11 +68,13 @@
   if(!projects.length)holder.append(link('Создать проект',url('projects')+'&new=1'));
   const pulse=find('#pulseList');pulse.replaceChildren();
   const questions=projects.flatMap(r=>(r.space?.questions||[]).filter(q=>!q.archived&&q.status==='Открыт').map(q=>({r,q})));
-  for(const [label,count,section,key] of [['Проекты в работе',projects.filter(r=>r.status==='В работе').length,'projects','active'],['Открытые задачи',pending.length,'tasks'],['Кейсы',live.filter(r=>r.type==='cases').length,'cases'],['Вопросы к решению',questions.length,'projects','pending']]){
+  for(const [label,count,section,key] of [['Все проекты',projects.length,'projects'],active.length||!unknown.length?['В работе',active.length,'projects','active']:['Без статуса',unknown.length,'projects','unset'],['Кейсы',cases,'cases'],questions.length?['Открытые вопросы',questions.length,'projects','pending']:['Решения',solutions,'solutions']]){
    const a=link('',url(section,null,key),'pulse-card');a.append(node('b','',String(count)),node('span','',label));pulse.append(a)
   }
   for(const x of meta){
     const k=x.dataset.section;
+    const roll={projects:['Проектов',projects.length],cases:['Кейсов',cases],solutions:['Решений',solutions],'important-files':['Файлов',files],inbox:['Диалогов',inbox],profile:['Разделов',new Set(live.find(r=>r.id==='sk-me')?.blocks.map(b=>b.group)||[]).size]};
+    if(roll[k]?.[1]){x.textContent=roll[k][0]+' · '+roll[k][1];continue}
     let n=k==='archive'?records.filter(r=>r.archived).length:live.filter(r=>r.type===k&&!r.details?.catalogId).length;
     if(index.desk?.design){
      if(k==='solutions')n-=live.filter(r=>r.type==='solutions'&&r.details?.folders).length;
@@ -93,4 +101,17 @@
  if(!window.SkazkaData?.hasKey())notice('Библиотека не подключена');
  else draw().catch(()=>notice('Не удалось загрузить записи'));
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+})();
+
+;(()=>{
+const mq=matchMedia('(max-width:767px), (max-width:1366px) and (hover:none) and (pointer:coarse)'),toggle=document.querySelector('.mobile-menu');
+let folded=false;try{folded=localStorage.getItem('sk-home-menu')==='closed'}catch{}
+function update(){
+ const desk=!mq.matches;
+ document.documentElement.classList.toggle('home-fold',desk&&folded);
+ if(desk){toggle.setAttribute('aria-expanded',String(!folded));toggle.setAttribute('aria-label',folded?'Открыть меню':'Свернуть меню')}
+ else toggle.setAttribute('aria-label','Открыть меню')
+}
+toggle.addEventListener('click',event=>{if(mq.matches)return;event.stopImmediatePropagation();folded=!folded;update();try{localStorage.setItem('sk-home-menu',folded?'closed':'open')}catch{}},true);
+mq.addEventListener('change',update);update()
 })();
