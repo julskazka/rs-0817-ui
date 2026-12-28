@@ -25,7 +25,7 @@ window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.
 let state={section:'projects',client:null,record:null,query:''},lastFocus=null;
 const nav=$('#menu');for(const [id,title,ico] of sections){const b=node('button','nav-item');b.dataset.section=id;b.append(icon(ico));let label=node('span','',title);if(id==='grimoire')label.append(node('small','','(внешний доступ)'));b.append(label);nav.append(b)}
 const compact=matchMedia('(max-width:767px), (max-width:1366px) and (hover:none) and (pointer:coarse)');
-function drawer(open,returnFocus=false){open=compact.matches&&open;document.documentElement.classList.toggle('drawer-open',open);$('.mobile-menu').setAttribute('aria-expanded',String(open));$('#sidebar').inert=compact.matches&&!open;$('.main').inert=open;$('.menu-shade').hidden=!open;if(open)$('.mobile-close').focus();else if(returnFocus&&compact.matches)$('.mobile-menu').focus()}
+function drawer(open,returnFocus=false){open=!!open;document.documentElement.classList.toggle('drawer-open',open);$('.mobile-menu').setAttribute('aria-expanded',String(open));$('#sidebar').inert=!open;$('.main').inert=open;$('.menu-shade').hidden=!open;if(open)$('.mobile-close').focus();else if(returnFocus)$('.mobile-menu').focus()}
 $('.mobile-menu').onclick=()=>drawer(true);$('.mobile-close').onclick=()=>drawer(false,true);$('.menu-shade').onclick=()=>drawer(false,true);compact.addEventListener('change',()=>drawer(false));drawer(false);
 function setTheme(id){document.documentElement.dataset.world=id==='01'?'01':'04';try{localStorage.setItem('skazka-world',document.documentElement.dataset.world)}catch{}}
 try{setTheme(localStorage.getItem('skazka-world'))}catch{setTheme('04')}
