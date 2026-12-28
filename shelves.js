@@ -92,6 +92,46 @@ const collectionBook=(()=>{
    host.append(control(title,()=>jumpChapter(r,x.id)))
  }
  function project(r,pane,showSource){
+   if(!book(r).work)return legacy(r,pane,showSource);
+   const b=book(r),where=split(state.chapter),i=+where[1],s=b.sections[i],section=fold('','bk-chapter');
+   const head=section.firstChild;head.append(node('strong','',s.title));section.open=true;
+   const body=node('div','bk-body'),front=node('div','bk-front'),cells=node('div','bk-cells'),refs=fold('Подробности и источники','bk-ref'),files=node('div','bk-files');
+   section.append(body);body.append(node('p','wk-summary',s.summary),cells,front,refs);refs.append(files);
+   const wrap=node('div','bk-page');wrap.append(section);pane.append(wrap);
+   const map=new Map();
+     const compact=s.rows.length>8;
+     s.rows.forEach(([name,txt],j)=>{
+       const item=fold(name,'bk-line');item.open=!compact;
+       item.append(node('p','',txt));cells.append(item);map.set('-row-'+j,item)
+     });
+     if(i===0&&b.episodes){
+       const episodes=fold('Все эфиры · '+b.episodes.length,'bk-ref');cells.append(episodes);
+       b.episodes.forEach((e,j)=>{
+         const detail=fold(e.order+'. '+e.title+' · '+(e.is_free?'бесплатно':'платный'),'bk-line');
+         detail.append(node('p','',e.description));
+         const links=node('div','bk-tools');
+         anchor(links,'К эфиру',e.access_url);anchor(links,'К покупке',e.purchase_url);detail.append(links);
+         for(const [name,value] of [['Товар',e.product_id],['Страница покупки',e.purchase_page_id],['Страница доступа',e.access_page_id]])if(value)detail.append(node('small','bk-code',name+' · '+value));
+         episodes.append(detail);map.set('-ep-'+j,detail)
+       })
+     }
+     [...s.open,...s.full].forEach((k,j)=>{
+       const host=j<s.open.length?front:files;
+       const before=host.children.length;source(host,r,k,showSource);
+       if(host.children.length>before)map.set('-ref-'+j,host.lastElementChild)
+     });
+     if(!front.children.length)front.remove();
+     if(!files.children.length)refs.remove();
+     const history=(s.history||[]).filter(k=>resolve(r,k));if(history.length){
+       const old=fold('Версии и служебные файлы · '+history.length,'bk-ref'),archive=node('div','bk-files');
+       old.append(archive);old.ontoggle=()=>{if(old.open&&!archive.children.length)for(const k of history)source(archive,r,k,showSource)};body.append(old)
+     }
+
+   if(where[2]){
+    const el=map.get('-'+where[2]+'-'+where[3]);if(el)setTimeout(()=>{if(el.isConnected)atlas.reveal(el)},0)
+   }
+ }
+ function legacy(r,pane,showSource){
    const b=book(r),client=clients.find(c=>c.id===r.client),page=node('div','bk-page'),intro=node('header','bk-intro'),lead=node('div','bk-lead'),focus=node('aside','bk-focus');
    const pending=r.space.tasks.filter(t=>!t.archived&&!['Готово','Отложено'].includes(t.status));
    lead.append(node('small','bk-brow',client?.title||'Мои проекты'),node('h1','',titleFor(r)),node('p','',b.brief));
@@ -203,18 +243,30 @@ const collectionBook=(()=>{
    for(const r of records){
      if(r.archived||!book(r))continue;
      const b=book(r),list=profile?(b.profile?[b.profile]:[]):b.solutions;
-     for(const [i,t,desc] of list){
+     for(const [position,[i,t,desc]] of list.entries()){
        const section=b.sections[i]?.title,who=clients.find(c=>c.id===r.client)?.title||'';
-       if(!hasTerms([t,desc,titleFor(r),section,who].join(' '),ts))continue;
+       const group=profile?'':Object.keys(desk.solutionGroups||{}).find(k=>desk.solutionGroups[k].includes(r.id+':'+position))||'Другие решения';
+       if(!hasTerms([t,desc,titleFor(r),section,who,group].join(' '),ts))continue;
        const item=fold(t,'bk-line');
-       item.open=!!ts.length||!profile;
+       item.dataset.group=group;
+       item.open=!!ts.length||(!profile&&!desk.solutionGroups);
        item.append(node('p','',desc),control(titleFor(r)+' · '+section+' →',()=>jump(r,i)));items.push(item)
      }
    }
    if(!items.length)return;
+   const groups=desk.solutionGroups;
+   if(!profile&&groups){
+    for(const title of [...Object.keys(groups),'Другие решения']){
+     const subset=items.filter(item=>item.dataset.group===title);
+     if(!subset.length)continue;
+     const part=fold(title+' · '+subset.length,'bk-cross wk-solution');
+     part.open=true;part.append(...subset);host.append(part)
+    }
+    return
+   }
    const panel=fold((profile?'Мой опыт в проектах':'Решения из проектов')+' · '+items.length,'bk-cross');
    panel.open=!!ts.length||!profile;
    panel.append(...items);host.append(panel)
  }
- return {project,client,chapters,matches,words,cross,index}
+ return {project,client,chapters,matches,words,cross,index,entries,resolve,source}
 })();
