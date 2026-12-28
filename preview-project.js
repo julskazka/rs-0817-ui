@@ -326,7 +326,7 @@ kind.value=tab==='@versions'?'prior':'current';
 const visible=x=>kind.value==='archived'?!!x.archived:!x.archived&&(kind.value==='current'?currentFiles(p,x):kind.value==='prior'?!currentFiles(p,x):kind.value!=='final'||x.finalVersion);
 if(shared.size){const opt=node('option','','Общие материалы · '+shared.size);opt.value='shared';kind.append(opt)}
 const st=statusFilter('materials',m.materials);for(const v of sourceStates)if(![...st.options].some(o=>o.value===v)){const o=node('option','',v);o.value=v;st.append(o)}filters.append(kind,topic,st,button('Сбросить',()=>{search.value='';kind.value=tab==='@versions'?'prior':'current';topic.value='';st.value='';draw()}));const more=node('details','sk-fold');more.open=!!topic.value;more.append(node('summary','',hasFinal?'Итоговые · показать все или открыть архив':'Фильтры и архив'),filters);const archive=button('История и исходники',()=>change('@versions'),{primary:tab==='@versions'});
-if(curated){const catalog=node('details','sk-fold');catalog.append(node('summary','','Все файлы, поиск и редактирование'),search,more,holder);pane.append(catalog,actions(archive))}
+if(curated){const catalog=node('section','sk-fold fo-catalog');catalog.append(node('h2','','Файлы по темам'),search,more,holder);pane.append(catalog,actions(archive))}
 else pane.append(actions(button('Основные',()=>change('materials'),{primary:tab!=='@versions'}),archive),search,more,holder);search.className='pv-search';function draw(){more.querySelector('summary').textContent=kind.value==='final'?'Итоговые · показать все или открыть архив':'Фильтры и архив';holder.replaceChildren();const q=search.value.toLowerCase().trim(),terms=searchTerms(q),match=x=>hasTerms([groupOf(x).title,displayFile(p,x),x.title,x.notes,x.text].join(' '),terms);const groups=new Map();for(const r of m.materials.filter(x=>visible(x)&&kind.value!=='sources'&&(kind.value!=='shared'||shared.has(x.url))&&(!topic.value||groupOf(x).key===topic.value)&&(!st.value||entryState('materials',x)===st.value)&&match(x))){const label=groupOf(r).title;if(!groups.has(label))groups.set(label,[]);groups.get(label).push(r)}const seen=new Set();
 function entry(x,isSource=false){
  const wrap=node('div','sk-file'),main=node('div','sk-file-main');
@@ -345,11 +345,11 @@ function entry(x,isSource=false){
 }
 function chapter(label,items,isSource){
  if(!items.length)return;
- const part=node('details','sk-fold sk-files');part.open=!!(q||topic.value||st.value||kind.value!=='all'||items.length<4);
+ const part=node('details','sk-fold sk-files');part.open=!!(q||topic.value||st.value||items.length<4||kind.value==='final');
  part.append(node('summary','',label+' · '+items.length));for(const r of items)part.append(entry(r,isSource));holder.append(part)
 }
 for(const [label,items] of groups){for(const x of items)if(x.url)seen.add(x.url);chapter(label,items,false)}
-const originals=m.sources.filter(x=>visible(x)&&kind.value!=='links'&&kind.value!=='shared'&&!(kind.value!=='sources'&&!q&&!st.value&&x.url&&seen.has(x.url)&&!x.finalVersion)&&(!topic.value||groupOf(x).key===topic.value||x.topicIds?.includes(topic.value))&&(!st.value||entryState('sources',x)===st.value)&&match(x));
+const originals=m.sources.filter(x=>visible(x)&&kind.value!=='links'&&kind.value!=='shared'&&!(kind.value!=='sources'&&x.url&&seen.has(x.url)&&!x.finalVersion)&&(!topic.value||groupOf(x).key===topic.value||x.topicIds?.includes(topic.value))&&(!st.value||entryState('sources',x)===st.value)&&match(x));
 chapter('Исходные тексты и записи',originals,true);
 if(!groups.size&&!originals.length)holder.append(empty(kind.value==='prior'&&!q?'Других версий пока нет.':'По этим условиям ничего не найдено.'))}search.oninput=kind.onchange=topic.onchange=st.onchange=draw;draw()}
 function dates(){heading('Сроки','',[addButton('Добавить задачу',()=>editItem('tasks'))]);if(supplement('dates'))return;const a=activeTasks(),st=statusFilter('tasks',a),q=node('input','pv-search'),holder=grid('pj-section');q.type='search';q.placeholder='Найти задачу';pane.append(grid('pj-filters',q,st),holder);function draw(){holder.replaceChildren();const rows=a.filter(t=>(!st.value||t.status===st.value)&&String(t.title+' '+t.notes).toLowerCase().includes(q.value.toLowerCase()));for(const [title,items] of [['По датам',rows.filter(t=>t.due).sort((a,b)=>a.due.localeCompare(b.due))],['Без срока',rows.filter(t=>!t.due)]]){if(!items.length)continue;const b=box(node('h2','',title+' · '+items.length));b.classList.add('pj-task-group');for(const t of items)b.append(taskRow(t));holder.append(b)}}q.oninput=st.onchange=draw;draw()}
@@ -363,7 +363,7 @@ function board(){
    if(b?.nodes.length)pane.append(button('← Смотреть схему',()=>{boardEdit=false;connecting=false;firstNode=null;render()}));
    boardEditor();return
  }
- heading('Доска','',[button('Редактировать схему',()=>{boardEdit=true;render()})]);
+ heading('Доска','',[button('Редактировать схему',()=>{boardEdit=true;render()})]);folio.trail(p,pane);
  const tabs=grid('pj-tabs');
  m.boards.forEach((v,i)=>tabs.append(button(v.title,()=>{boardIndex=i;undo=[];render()},{primary:boardIndex===i})));
  if(m.boards.length>1)pane.append(tabs);

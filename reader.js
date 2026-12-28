@@ -7,6 +7,36 @@ function objectLink(bytes,type){
  const url=URL.createObjectURL(new Blob([bytes],{type}));
  dlg.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});return url
 }
+function staticView(input,host,name){
+ const tpl=node('template');tpl.innerHTML=input;
+ const extCss=[...tpl.content.querySelectorAll('style')].map(x=>x.textContent).join('\n');
+ const allowed=new Set(('article aside main section header footer nav h1 h2 h3 h4 h5 h6 div p a em span b small i strong big sup sub pre code table tbody td thead th tr caption summary details figure figcaption picture img source blockquote dl dt dd hr br ul ol li label time button mark u s address q center abbr del').split(' '));
+ const safeDoc=document.implementation.createHTMLDocument('');
+ const rules=['html,body{max-width:100%;overflow-x:hidden}img{max-width:100%}*{animation:none!important;transition:none!important;scroll-behavior:auto!important}'];
+ function copy(src,parent){
+  for(const n of src.childNodes){
+   if(n.nodeType===3){if(!n.nodeValue.includes('function installNotibotIntegration'))parent.append(safeDoc.createTextNode(n.nodeValue));continue}
+   if(n.nodeType!==1||!allowed.has(n.localName)||n.namespaceURI!=='http://www.w3.org/1999/xhtml')continue;
+   const a=safeDoc.createElement(n.localName);
+   for(const attr of ['id','class','alt','lang','dir','colspan','rowspan','open'])if(n.hasAttribute(attr))a.setAttribute(attr,n.getAttribute(attr));
+   if(n.localName==='img'&&/^data:image\/(png|gif|jpeg|webp);base64,/i.test(n.getAttribute('src')||''))a.src=n.getAttribute('src');
+   if(n.hasAttribute('style')){
+    const k='n'+rules.length;a.dataset.fo=k;
+    rules.push('[data-fo="'+k+'"]{'+n.getAttribute('style')+'}')
+   }
+   parent.append(a);copy(n,a)
+  }
+ }
+ copy(tpl.content,safeDoc.body);
+ safeDoc.body.querySelectorAll('.toolbar,#mode,.builder-toolbar').forEach(x=>x.remove());
+ if(!safeDoc.body.textContent.trim()&&!safeDoc.body.querySelector('img'))return false;
+ const styles='data:text/css;charset=utf-8,'+encodeURIComponent([extCss,...rules].join('\n').replace(/@import[^;]*(;|$)/gi,'').replace(/url\s*\([^)]*\)/gi,'none'));
+ const markup='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';style-src data:;img-src data:;form-action \'none\';base-uri \'none\'"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="'+styles+'"></head>'+safeDoc.body.outerHTML+'</html>';
+ const view=node('iframe','fo-visual');view.title=name;view.setAttribute('sandbox','');view.referrerPolicy='no-referrer';
+ view.src=objectLink(markup,'text/html;charset=utf-8');
+ host.append(node('p','fo-caption','Макет без внешних изображений и интерактивных действий.'),view);return true
+}
+
 function show(bytes,name,host,depth=0){
  const ext=name.split('.').pop().toLowerCase(),mime={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'}[ext];
  host.replaceChildren();
@@ -19,6 +49,7 @@ function show(bytes,name,host,depth=0){
  if(textTypes.test(name)){
    let value=new TextDecoder().decode(bytes);
    if(/html?$/.test(ext)){
+     try{staticView(value,host,name)}catch{}
      const template=node('template');template.innerHTML=value;
      template.content.querySelectorAll('script,style,noscript,svg,template,head,iframe,object').forEach(x=>x.remove());
      template.content.querySelectorAll('p,br,section,h1,h2,h3,div,li,tr').forEach(x=>x.after('\n'));
@@ -40,6 +71,7 @@ function show(bytes,name,host,depth=0){
  for(const file of files){
    if(ext==='zip'){
      const item=node('details','sk-fold'),panel=node('div','sk-view');item.append(node('summary','',file),panel);
+     const note=folio.warning(file);if(note){item.append(node('p','fo-disclaimer',note));item.open=true;host.append(item);continue}
      item.ontoggle=()=>{if(item.open&&!panel.children.length)try{show(docs[file],file.split('/').pop(),panel,depth+1)}catch(e){panel.textContent=e.message}};
      host.append(item)
    }else{
@@ -55,7 +87,8 @@ function show(bytes,name,host,depth=0){
 async function openFile(path,entry,title){
  const b=modal(title);b.classList.add('pj-source-modal');const area=node('div','sk-view','Открываю материал…');b.append(area);
  try{
-  const parts=entry?.parts?.length?entry.parts:[{path}];const chunks=[];
+  path=desk.edition?.mirrors?.[path]||path;
+   const parts=entry?.parts?.length?entry.parts:[{path}];const chunks=[];
   for(const part of parts){
    if(!area.isConnected||!dlg.open)return;
    const data=await window.SkazkaSync.readAsset(part.path);

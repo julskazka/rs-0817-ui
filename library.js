@@ -121,7 +121,7 @@ const library=(()=>{
     const open=i=>go('important-files',null,null,id+(i?'-'+i:''));
     add(d.title,'Важные файлы',d.aliases,()=>open(0),hasTerms(d.title+' '+d.aliases,t)?95:20);
     d.tabs.forEach((s,i)=>{
-     add(s.title,d.title,tabWords(s),()=>open(i),matchesTab(s,d,t)?125:30)
+     add(s.title,d.title,tabWords(s),()=>open(i),matchesTab(s,d,t)&&t.some(w=>w.length>=4)?125:6)
     })
    }
  }
@@ -204,6 +204,7 @@ const library=(()=>{
     const matches=items.filter(filter);
     if(matches.length)holder.append(box(title(archive?'Архивные записи':'На разбор'),...matches.map(r=>recordListRow(r,draw))));
     if(!archive&&files&&hasTerms('Карта папок ChatGPT переписки '+files.details.folders.map(x=>x.title).join(' '),ts))holder.append(pick('Карта папок ChatGPT','Связанные записи и папки без загруженных чатов',()=>go('inbox',null,files.id)));
+    if(!archive&&!ts.length)folio.report(holder);
     const list=stack('hold'),seen=new Set();let total=0;
     for(const r of records.filter(x=>!x.archived&&x.space)){
      const isLink=x=>x.url?.startsWith('https://chatgpt.com/library')&&!records.some(z=>z.details?.storedFiles?.some(t=>x.url.includes(t.libraryFileId)));

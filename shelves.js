@@ -41,7 +41,7 @@ const collectionBook=(()=>{
  function index(r,ctx,add,ts){
    const b=book(r);if(!b)return;
    b.sections.forEach((s,i)=>{
-     add(s.title,ctx,s.summary+' '+(i?'':b.brief+' '+b.next),()=>jump(r,i),26);
+     add(s.title,ctx,[s.aliases,s.summary].join(' ')+' '+(i?'':b.brief+' '+b.next),()=>jump(r,i),26);
      for(const a of entries(r,i)){
        if(a.key&&b.unitKeys?.[a.key]==null)continue;
        add(a.title,s.title+' · '+ctx,a.body,()=>jump(r,i,a.end),a.key?8:17)
@@ -101,7 +101,7 @@ const collectionBook=(()=>{
    const map=new Map();
      const compact=s.rows.length>8;
      s.rows.forEach(([name,txt],j)=>{
-       const item=fold(name,'bk-line');item.open=!compact;
+       const item=fold(name,'bk-line');item.open=!compact||desk.edition?.time?.includes(r.id+'/'+i);
        item.append(node('p','',txt));cells.append(item);map.set('-row-'+j,item)
      });
      if(i===0&&b.episodes){
@@ -122,7 +122,7 @@ const collectionBook=(()=>{
        if(host.children.length>before)map.set('-ref-'+j,host.lastElementChild)
      });
      for(const [label,id,chapter] of s.jump||[]){const other=get(id);if(other)front.append(control(label+' →',()=>jump(other,chapter)))}
-     if(!front.children.length)front.remove();
+     folio.section(r,i,body,cells,front);if(!front.children.length)front.remove();
      if(!files.children.length)refs.remove();
      const history=(s.history||[]).filter(k=>resolve(r,k));if(history.length){
        const old=fold('Версии и служебные файлы · '+history.length,'bk-ref'),archive=node('div','bk-files');
@@ -161,7 +161,7 @@ const collectionBook=(()=>{
      section.open=current||!where&&b.sections.length===1;
      const compact=s.rows.length>8;
      s.rows.forEach(([name,txt],j)=>{
-       const item=fold(name,'bk-line');item.open=!compact;
+       const item=fold(name,'bk-line');item.open=!compact||desk.edition?.time?.includes(r.id+'/'+i);
        item.append(node('p','',txt));cells.append(item);map.set('-row-'+j,item)
      });
      if(i===0&&b.episodes){
@@ -180,7 +180,7 @@ const collectionBook=(()=>{
        const before=host.children.length;source(host,r,k,showSource);
        if(host.children.length>before)map.set('-ref-'+j,host.lastElementChild)
      });
-     if(!front.children.length)front.remove();
+     folio.section(r,i,body,cells,front);if(!front.children.length)front.remove();
      if(!files.children.length)refs.remove();
      const history=(s.history||[]).filter(k=>resolve(r,k));if(history.length){
        const old=fold('Версии и служебные файлы · '+history.length,'bk-ref'),archive=node('div','bk-files');

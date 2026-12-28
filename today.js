@@ -25,7 +25,7 @@
   const tasks=projects.flatMap(r=>(r.space?.tasks||[]).filter(t=>!t.archived&&t.status!=='Отложено').map(t=>({r,title:t.title,due:t.due,status:t.status,done:t.status==='Готово',href:url('projects',r,'tasks',t.id)})));
   for(const x of live.filter(x=>x.type==='tasks'))tasks.push({r:x,title:x.title,done:x.status==='Готово'||x.details?.done,status:x.status,due:x.details?.dueDate,href:url('tasks',x)});
   const pending=tasks.filter(t=>!t.done);
-  const period=find('#period');period.value='all';
+  const period=find('#period');period.value='all';try{const val=sessionStorage.getItem('sk-period');if([...period.options].some(x=>x.value===val))period.value=val}catch{}
   function focus(){
    const p=period.value,today=new Date(),first=new Date(today),last=new Date(today);
    if(p==='week'){first.setDate(today.getDate()-(today.getDay()+6)%7);last.setTime(first.getTime());last.setDate(first.getDate()+6)}
@@ -37,11 +37,11 @@
    find('#progress').value=percent||0;find('#percent').textContent=percent==null?'—':percent+'%';
    const list=find('#taskList');list.replaceChildren();
    for(const t of todo.slice(0,2)){
-    const a=link(t.title,t.href);a.title=[name(t.r),t.status,t.due].filter(Boolean).join(' · ');list.append(a)
+    const a=link(t.title,t.href);if(t.r.type==='projects')a.append(node('small','home-project',name(t.r)));a.title=[name(t.r),t.status,t.due].filter(Boolean).join(' · ');list.append(a)
    }
    list.append(link('Все открытые задачи · '+pending.length,url('tasks'),'home-entry home-all'))
   }
-  period.onchange=focus;focus();
+  period.onchange=()=>{try{sessionStorage.setItem('sk-period',period.value)}catch{}focus()};focus();
   const sorted=live.slice().sort((a,b)=>date(b.updatedAt)-date(a.updatedAt));
   const recent=find('#historyList');
   const updated=sorted.filter(x=>date(x.updatedAt)&&!x.details?.catalogId);

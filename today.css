@@ -20,3 +20,6 @@ html[data-world="04"] #sidebar .sidebar-landscape{opacity:.38}
 html[data-world="04"] #sidebar .nav-item:not(.active){text-shadow:0 1px 3px #0e2724}
 html[data-world="04"] .topbar .utilities button:not(.world){background:#193631d9;color:#fffaf0;filter:none;border-radius:50%;aspect-ratio:1;height:auto}
 html[data-world="04"] .topbar .utilities button:not(.world):hover{background:#193631}
+#home #taskList .home-entry:has(small){display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+#home .home-project{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;font-size:13px}
+

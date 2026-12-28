@@ -12,7 +12,7 @@
  const choice=(label,items,value,fn)=>{let s=node('select','pf-choice');s.setAttribute('aria-label',label);for(let x of items)s.add(new Option(x,x));s.value=value;s.onchange=()=>fn(s.value);return s};
  const initial=new URLSearchParams(location.search);
  let q='',tab='Все',sort='По полкам',reviews=false,compact=false,focusId=initial.get('book'),profileQuery='',folder='',profileStatus='';
- function openBook(r,b){focusId=b?.id;q='';reviews=false;tab='Все';go('profile',null,r.id)}
+ function openBook(r,b){focusId=b?.id;if(b)nextBook=b;go('profile',null,r.id,b?'book-'+b.id:'')}
  function bookEditor(r,b){
   const list=booksOf(r);
   editForm(b?'Редактировать книгу':'Добавить книгу',[
@@ -30,7 +30,7 @@
   title.oninput=()=>title.setCustomValidity('');
   title.form.addEventListener('submit',e=>{
     const name=norm(title.value);
-    if(!name||list.some(x=>x!==b&&[x.title,...x.aliases.split(',')].some(t=>norm(t)===name))){
+    if(!name||list.some(x=>x!==b&&[x.title,...(x.aliases||'').split(',')].some(t=>norm(t)===name))){
       e.preventDefault();e.stopImmediatePropagation();title.setCustomValidity(name?'Такое название уже есть в дневнике':'Укажите название');title.reportValidity()
     }
   },true)
@@ -40,7 +40,7 @@
  }
  function anchorBar(entries){
    const bar=node('nav','dk-anchor');bar.setAttribute('aria-label','Перейти по странице');
-   for(const [label,el] of entries){const btn=button(label,()=>{atlas.reveal(el)});btn.className='dk-jump';bar.append(btn)}
+   for(const [label,el] of entries){const btn=button(label,()=>{atlas.reveal(el);if(el.closest('.dk-page')){state.chapter=['partner','work','ability','full','resources'][entries.findIndex(pair=>pair[1]===el)];updateAddress(true)}});btn.className='dk-jump';bar.append(btn)}
    return bar
  }
  function dossier(r){
@@ -96,11 +96,18 @@
   for(const x of (r.links||[]).slice(4))if(/^https:\/\//.test(x.url)){let a=node('a','dk-source',x.title);a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';resources.append(a)}
   for(const x of records.filter(x=>x.type==='projects'&&r.details.relatedIds.includes(x.id)&&!x.archived))resources.append(button(x.title,()=>go(x.type,x.client,x.id)));
   resources.append(button('В архив',async()=>{if(!await requireWriter())return;r.archived=true;go('archive');markDirty()}));
-  page.append(intro,anchorBar([['С Аней',partner],['Профиль',work],['Все навыки',ability],['Весь диалог',full],['Источники',resources]]),partner,work,ability,full,resources);
-  atlas.profile(page,partner,work,ability,full,resources);root.append(page);
+  page.append(intro,anchorBar([['С Аней',partner],['Профиль',work],['Навыки',ability],['Диалог',full],['Файлы',resources]]),partner,work,ability,full,resources);
+  folio.profile(r,page,partner,work,ability,full,resources);atlas.profile(page,partner,work,ability,full,resources);root.append(page);
   const target=({partner,work,ability,full,resources})[state.chapter];if(target?.scrollIntoView)setTimeout(()=>atlas.reveal(target),0)
  }
+ let nextBook=null;
+ const historyFilters=new Map();
+ window.rememberReading=()=>{if(root.querySelector('.dk-shelf'))historyFilters.set(place,{q,tab,sort,reviews})};
+ window.restoreReading=()=>{const entry=historyFilters.get(place);if(entry)({q,tab,sort,reviews}=entry)};
  function catalog(r){
+  if(nextBook){q='';reviews=false;tab='Все';nextBook=null}
+  const wanted=(state.chapter||'').match(/^book-(.+)$/);
+  if(wanted)focusId=wanted[1];
   const list=booksOf(r);
   head(r.title,'',[button('Добавить книгу',()=>bookEditor(r),{icon:'plus'})],[['Обо мне',()=>go('profile')],['Книги']]);
   const tabs=node('div','dk-shelves'),grid=node('div','dk-shelf'),count=node('p','dk-count'),search=input('Название, автор, герой, тег или впечатление',q,v=>{q=v;draw()});
@@ -116,12 +123,13 @@
    const el=button(t+'  '+n,()=>{tab=t;draw()});el.className='dk-shelftab';tabs.append(el)
   }
   const tags=[...new Set(list.flatMap(b=>(b.tags||'').split(',').map(t=>t.trim()).filter(Boolean)))];
-  for(const t of tags){const el=button(t,()=>{q=search.value=q===t?'':t;tab='Все';draw()});el.className='dk-tag';chips.append(el)}
+  for(const t of tags){const el=button(t,()=>{q=search.value=q===t?'':t;draw()});el.className='dk-tag';chips.append(el)}
   function draw(){
    grid.replaceChildren();
    [...tabs.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(['Все',...statuses][i]===tab)));
    [...chips.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(tags[i]===q)));
    rev.setAttribute('aria-pressed',String(reviews));
+   if(state.chapter?.startsWith('book-')&&!focusId){state.chapter='';updateAddress(true)}
    const rows=list.filter(b=>(tab==='Все'||b.status===tab)&&(!reviews||hasReview(b))&&match(textOf(b),q));
 
    rows.sort((a,b)=>(sort==='По автору'?(a.author||'яяя').localeCompare(b.author||'яяя','ru'):sort==='По полкам'?statuses.indexOf(a.status)-statuses.indexOf(b.status):0)||a.title.localeCompare(b.title,'ru'));
@@ -142,7 +150,10 @@
     top.append(spine,copy,node('span','dk-book-status',b.status),node('span','dk-toggle','+'));
     const extra=node('div','dk-book-detail');extra.hidden=true;
     const show=v=>{extra.hidden=!v;top.setAttribute('aria-expanded',String(v));top.lastChild.textContent=v?'−':'+'};
-    show(false);top.onclick=()=>show(extra.hidden);
+    show(false);top.onclick=()=>{
+     const opening=extra.hidden;show(opening);
+     state.chapter=opening?'book-'+b.id:'';updateAddress(true)
+    };
     if(b.source)extra.append(node('small','','Источник · '+b.source));
     if(b.spoiler){const sp=node('details','pf-spoil');sp.append(node('summary','','Показать спойлер'),node('p','pf-note',b.spoiler));extra.append(sp)}
     const lookup=node('a','pv-btn','Искать в Яндексе ↗');lookup.href='https://yandex.ru/search/?text='+encodeURIComponent('«'+b.title+'» '+(b.author||'')+' книга');lookup.target='_blank';lookup.rel='noopener noreferrer';
@@ -168,6 +179,7 @@
   function draw(){
     list.replaceChildren();
     const hero=rows.find(x=>x.id==='ya-self-experience');
+    if(!profileQuery&&!folder&&!profileStatus)folio.identity(list,hero);
     const sections=[...(hero?[['Профессия',[hero]]]:[]),...groups.map(g=>[g,rows.filter(x=>x!==hero&&group(x)===g)])];
     for(const [name,entries] of sections){
       const section=node('section','sk-line'),label=node('div','sk-label'),links=node('div','sk-items');
@@ -181,22 +193,22 @@
         const title=r===hero?r.title:booksOf(r)?'Мои книги':r.title.replace(/^(Мои характеристики|Мои ориентиры|Мой когнитивный профиль|Книги|Здоровье) · /,'').replace(/^./u,c=>c.toUpperCase());
         if(!profileQuery||match([group(r),heading,title,r.title,r.notes,...(desk.profileTopics?.[r.id]||[]).map(x=>x[0]),...(r.links||[]).map(x=>x.title)].join(' '),profileQuery)){
           const j=profileQuery?desk.profileTopics?.[r.id]?.findIndex(([label,parts])=>match([label,...parts.map(n=>r.notes.split(/\n\n+/)[n])].join(' '),profileQuery)):-1;
-          link(title,()=>booksOf(r)?openBook(r):go('profile',null,r.id,j>=0?'part-'+j:''),booksOf(r)?String(booksOf(r).length):'')
+          if(!(r===hero&&desk.edition&&!profileQuery&&!folder&&!profileStatus))link(title,()=>booksOf(r)?openBook(r):go('profile',null,r.id,j>=0?'part-'+j:''),booksOf(r)?String(booksOf(r).length):'')
         }
         if(r===hero&&!profileStatus){
           collectionBook.cross('profile',links,profileQuery);
           if(desk.design&&(!profileQuery||match('Инки лисёнок стиль Inky Fox фирменный стиль',profileQuery)))link('Мой визуальный стиль',()=>go('important-files',null,null,'inky-fox'),'Inky Fox');
-          if(desk.priceProject&&(!profileQuery||match('Мои прайсы цены Аня стоимость PDF тарифы',profileQuery)))link('Мои прайсы',atlas.goPrices,'3 аудитории · 6 PDF');
+          if(desk.priceProject&&(!desk.edition||profileQuery||folder)&&(!profileQuery||match('Мои прайсы цены Аня стоимость PDF тарифы',profileQuery)))link('Мои прайсы',atlas.goPrices,'3 аудитории · 6 PDF');
           if(r.details?.dossier){
             const jumps=node('div','sk-shortcuts');
             for(const [label,key] of [['С Аней','partner'],['Навыки','ability'],['Переписка','full']]){
-             if(profileQuery&&!match(label,profileQuery))continue;
+             if(!profileQuery&&desk.edition&&key==='partner'||profileQuery&&!match(label,profileQuery))continue;
              const dest=button(label,()=>go('profile',null,r.id,key));dest.className='sk-shortcut';jumps.append(dest)
             }
             if(jumps.children.length)links.append(jumps)
           }
           const cases=records.filter(x=>x.type==='cases'&&!x.archived&&hero.details?.relatedIds?.includes(x.id));
-          if(cases.length&&(!profileQuery||match('Мои кейсы '+cases.map(x=>x.title).join(' '),profileQuery)))link('Мои кейсы',()=>go('cases'),String(cases.length))
+          if(cases.length&&(!desk.edition||profileQuery||folder)&&(!profileQuery||match('Мои кейсы '+cases.map(x=>x.title).join(' '),profileQuery)))link('Мои кейсы',()=>go('cases'),String(cases.length))
         }
         if(profileQuery)for(const b of booksOf(r)||[])if(match(textOf(b),profileQuery))link(b.title,()=>openBook(r,b),b.status)
       }
@@ -285,6 +297,7 @@
     if(subtitle)body.prepend(node('p','lb-case',subtitle));
     if(r.id==='skazka-case-legacy'){const project=connected.find(x=>x.id==='polkhovskaya-legacy');if(project)body.append(button('Показатели и разрешение на публикацию',()=>go('projects',project.client,project.id,'shelf-3')))}
    }
+   folio.record(r,body);
    if(r.details?.tools&&desk.toolGroups)library.toolsPage(r,body);
    else if(Array.isArray(r.links)&&!library.links(r,body)){
     const diary=r.id===desk.diary;
@@ -323,7 +336,7 @@
     if(!s.value.trim())return;
     for(const r of records.filter(x=>!x.archived&&booksOf(x)))for(const b of booksOf(r))if(match(textOf(b),s.value)){
      if(!list.querySelector('button'))list.replaceChildren();
-     list.prepend(button(b.title+' · '+b.status,()=>{close();openBook(r,b)}))
+     const hit=button(b.title+' · '+b.status,()=>{close();openBook(r,b)});if(norm(b.title)===norm(s.value)||match(b.heroes||'',s.value)||s.value.length>7&&match(b.note||'',s.value))list.prepend(hit);else list.append(hit)
     }
   })
  };

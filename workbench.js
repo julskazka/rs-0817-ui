@@ -20,21 +20,24 @@ const workbench=(()=>{
    let lane=i,card={...item,planned:i===1};
    if(item.trigger){
     const [type,id,before]=item.trigger,x=r.space[type]?.find(a=>a.id===id);
-    if(!x||x.archived)return;
-    tracked.add(id);card.planned=i===1&&before==='Не начали';
+    if(!x||x.archived||tracked.has(id))return;
+    tracked.add(id);card.owner=x.owner||x.assignee||'';
+    card.taskId=id;card.due=x.due||'';card.pinned=!!x.pinned;
+    card.planned=i===1&&!['В работе','На проверке'].includes(x.status);
     if(before!==x.status){
-     if(x.status==='Отложено')return;
+     if(['Отложено','Отложен'].includes(x.status))return;
      lane=['Решён','Готово'].includes(x.status)?0:type==='questions'?2:1;
-     card={title:x.title,desc:x.status+(x.notes?' · '+x.notes.slice(0,112):''),action:()=>window.openProjectItem(r,type,x)}
+     card={...card,changed:true,planned:false,title:x.title,desc:x.status+(x.notes?' · '+x.notes.slice(0,112):''),action:()=>window.openProjectItem(r,type,x)}
     }
    }
    lanes[lane].push(card)
   }));
   for(const t of r.space.tasks||[])if(!t.archived&&['В работе','На проверке'].includes(t.status)&&!tracked.has(t.id)){
    const lane=t.status==='На проверке'?2:1;
-   if(lanes[lane].length>=2)continue;
-   lanes[lane].push({title:t.title,desc:t.due?'До '+t.due:'Открыть задачу',action:()=>window.openProjectItem(r,'tasks',t)})
+   tracked.add(t.id);
+   lanes[lane].push({title:t.title,taskId:t.id,owner:t.owner||t.assignee||'',planned:false,due:t.due||'',pinned:!!t.pinned,desc:t.due?'До '+t.due:'Открыть задачу',action:()=>window.openProjectItem(r,'tasks',t)})
   }
+  for(const col of lanes)col.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||Number(!!a.planned)-Number(!!b.planned)||(a.due||'9999').localeCompare(b.due||'9999')||Number(!!b.changed)-Number(!!a.changed));
   return {...data,lanes}
  }
  function edit(r){
@@ -68,25 +71,27 @@ const workbench=(()=>{
   });return el
  }
  function home(r,pane){
-  const m=model(r),page=line('home'),lanes=line('lanes');
+  const m=model(r),page=line('home'),lanes=line('lanes');folio.start(r,page);
   m.lanes.forEach((list,i)=>{
    const col=node('section','wk-lane wk-l'+i);
-   const head=heading(statuses[i]);head.prepend(symbol(statusIcons[i]));if(i===1&&list.length&&list.every(a=>a.planned))head.append(node('small','wk-plan','В плане'));
-   col.append(head);
-   if(!list.length)col.append(node('p','wk-muted',['Пока нет завершённых пунктов','Нет текущих пунктов','Нет открытых ожиданий'][i]));
-   if(list.length){
-    const toggle=btn('',()=>{const expanded=col.classList.toggle('is-expanded');toggle.setAttribute('aria-label',(expanded?'Скрыть':'Показать')+' подробности · '+statuses[i]);toggle.setAttribute('aria-expanded',String(expanded))});
-    toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Показать подробности · '+statuses[i]);
-    toggle.append(node('span','',list.map(x=>x.title).join(' · ')));
-    col.append(line('mobile',toggle))
-   }
+   if(!list.length&&desk.edition)return;
+   const planned=i===1&&list.length&&list.every(a=>a.planned);
+   const head=heading(planned?'Дальше':statuses[i]);head.prepend(symbol(statusIcons[i]));
+   head.append(node('small','fo-count',String(list.length)));
+   col.append(head);let rest;
+   if(list.length>2){rest=node('details','fo-rest');rest.append(node('summary','','Ещё '+(list.length-2)))}
    list.forEach((x,j)=>{
     const a=btn('',x.action||(()=>link(r,x.to)),'wk-action');
     const copy=node('span');
     copy.textContent=x.desc.replace(/(\d) (?=\d{3}(?:\D|$)|₽)/g,'$1\u00a0');
-    a.append(node('strong','',x.title),copy);col.append(a)
+    if(!planned&&x.planned)a.append(node('small','fo-tag','В плане'));
+    a.append(node('strong','',x.title),copy);
+    if(x.owner){const person=(r.space.team||[]).find(t=>t.id===x.owner);const name=person?.name||person?.title||x.owner;if(typeof name==='string'&&!/^[a-z]+[-_]/.test(name))a.append(node('small','fo-tag',name))}
+    if(x.due)a.append(node('small','fo-tag','Срок · '+x.due));
+    if(x.taskId)a.dataset.task=x.taskId;
+    (j>=2&&rest?rest:col).append(a)
    });
-   lanes.append(col)
+   if(rest)col.append(rest);lanes.append(col)
   });
   const access=line('accesses');fast(r,access);
   const lower=line('lower',line('topics',heading('В проекте'),topics(r)),line('right',heading('Под рукой'),access));
@@ -97,7 +102,16 @@ const workbench=(()=>{
    for(const x of others)links.append(btn(titleFor(x),()=>open(x)))
    lower.lastChild.append(links)
   }
-  page.append(lanes,lower);pane.append(page)
+  lanes.dataset.cols=lanes.children.length;
+  if(lanes.children.length>1){
+   const fastNav=line('laneNav');
+   for(const lane of lanes.children){
+    const h=lane.querySelector('h2'),a=btn(h.textContent.replace(/(\d+)$/,' · $1'),()=>atlas.reveal(lane));
+    fastNav.append(a)
+   }
+   page.append(fastNav)
+  }
+  page.append(lanes,lower);folio.more(r,lower.lastChild);pane.append(page)
  }
  function editorMenu(r,groups){
   const body=modal('Разделы проекта'),menu=line('menu');
@@ -125,7 +139,7 @@ const workbench=(()=>{
    const choices=[];
    const add=(title,where,text,fn,bonus=0)=>{
     let score=normalizeQuery(title)===normalizeQuery(q.value)?10:hasTerms(title,ts)?6:hasTerms(title+' '+where,ts)?4:hasTerms(title+' '+where+' '+text,ts)?2:0;
-    if(score)choices.push({title,where,fn,score:score+bonus})
+    if(score)choices.push({title,where,fn,score:score+bonus+(normalizeQuery(title)===normalizeQuery(q.value)?36:0)})
    };
    const b=book(r);
    for(const [title,text,k] of [...b.work.facts,...b.work.ideas,...b.work.calendar])add(title,b.sections[k].title,text,()=>link(r,k));
@@ -148,6 +162,7 @@ const workbench=(()=>{
    });
    for(const [type,name] of [['tasks','Задача'],['questions','Вопрос'],['ideas','Идея']])for(const x of r.space[type]||[])if(!x.archived)add(x.title,name,x.notes,()=>window.openProjectItem(r,type,x));
    for(const x of r.space.materials||[])if(currentFiles(r,x))add(displayFile(r,x),'Материал',x.notes,()=>window.SkazkaOpenMaterial(r.id,x.id));
+   folio.localSearch(r,ts,add);
    const seen=new Set();
    for(const {title,where,fn} of choices.sort((a,b)=>b.score-a.score)){
     if(seen.has(title))continue;seen.add(title);
@@ -286,7 +301,10 @@ const workbench=(()=>{
   const m=model(r);if(!m)return;
   const id='wk-'+r.id;
   add(titleFor(r)+' · '+m.stage,ctx,m.brief,()=>open(r),9,id);
-  m.lanes.forEach((l,i)=>l.forEach(a=>add(a.title,statuses[i]+' · '+ctx,a.desc,a.action||(()=>link(r,a.to)),16)));
+  m.lanes.forEach((l,i)=>l.forEach(a=>add(a.title,(a.planned?'Дальше':statuses[i])+' · '+ctx,a.desc,a.action||(()=>link(r,a.to)),16)));
+  for(const [title,key] of m.quick)add(title,'Под рукой · '+ctx,'',()=>{
+    const host=line('accesses');fast(r,host);const a=[...host.children].find(x=>x.textContent.startsWith(title));if(!a)return;root.append(host);a.click();host.remove()
+  },10);
   m.topics.forEach((title,i)=>add(title,ctx,'',()=>open(r,'shelf-'+i),14));
   for(const [title,text,k] of [...(m.facts||[]),...(m.ideas||[]),...(m.calendar||[])])add(title,ctx,text,()=>link(r,k),10)
  }
