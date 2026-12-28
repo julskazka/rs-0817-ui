@@ -151,7 +151,14 @@ function attachment(host,a,file){
   const mime=buf[0]===137&&buf[1]===80?'image/png':buf[0]===255&&buf[1]===216?'image/jpeg':new TextDecoder().decode(buf.slice(8,12))==='WEBP'?'image/webp':null;
   const url=URL.createObjectURL(new Blob([buf],{type:mime||'application/octet-stream'})),save=node('a','rd-btn','Скачать оригинал');
   save.href=url;save.download=a.name.replace(/[\\/:*?"<>|]/g,'-');result.replaceChildren(save);
-  if(mime){const img=node('img');img.alt=a.name;img.src=url;result.append(img)}
+  if(a.ext==='docx'&&window.fflate.unzipSync){
+   try{
+    const parts=window.fflate.unzipSync(buf,{filter:item=>item.name==='word/document.xml'&&item.originalSize<20000000});
+    const xml=new DOMParser().parseFromString(new TextDecoder().decode(parts['word/document.xml']),'application/xml');
+    const lines=Array.from(xml.getElementsByTagNameNS('*','p'),p=>Array.from(p.getElementsByTagNameNS('*','t'),t=>t.textContent).join('')).filter(Boolean);
+    if(lines.length)longText(result,lines.join('\n'));else result.append(small('Текст не найден. Откройте оригинал.'))
+   }catch{result.append(small('Для чтения этого документа скачайте оригинал.'))}
+  }else if(mime){const img=node('img');img.alt=a.name;img.src=url;result.append(img)}
   else if(['txt','md','csv','vtt','json','css','js','html'].includes(a.ext)){
    let str=new TextDecoder().decode(buf);if(a.ext==='html')str=str.replace(/<!--[\s\S]*?-->|<(script|style|head|svg|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,' ').replace(/<\/?(?:p|br|li|div|section|article|h[1-6]|tr)\b[^>]*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/[ \t]+/g,' ').replace(/\s*\n\s*/g,'\n').trim()||'Текст создаётся программой. Доступен исходный HTML.';const page=wrap('nested'),tools=wrap('tools');let n=0;
    const draw=()=>{const limit=Math.max(1,Math.ceil(str.length/16000));n=Math.min(limit-1,Math.max(0,n));page.replaceChildren();tools.replaceChildren(btn('←',()=>{n--;draw()}),small((n+1)+' / '+limit),btn('→',()=>{n++;draw()}));const part=str.slice(n*16000,n*16000+16000);if(['md','txt','html'].includes(a.ext))longText(page,part);else page.append(node('pre','',part))};draw();result.append(tools,page)
@@ -263,7 +270,7 @@ async function showChats(host,r){
 function assetText(host,b,owner){
  if(b.file&&!b.pages){const tags=wrap('tools');tags.append(small((owner?.title||'')+'  ·  '+b.file.name.split('.').pop().toUpperCase()+'  ·  '+Math.ceil(b.file.size/1024)+' КБ'));media(tags,b.file);host.append(tags)}
  if(b.quiz)quizView(host,b);
- if(b.jump){const row=wrap('switch');for(const [g,t] of b.jump)row.append(btn(t,()=>openGroup(owner,g)));host.append(row)}
+ if(b.jump){const row=wrap('switch');for(const [g,t,id] of b.jump)row.append(btn(t,()=>openGroup(current(id)||owner,g)));host.append(row)}
  if(b.pages){
   const output=wrap('nested'),select=node('select','rd-search');select.setAttribute('aria-label','Страница прайса');
   for(const [i,p] of b.pages.entries()){const option=node('option','',(i+1)+' · '+p.label);option.value=i;select.append(option)}
@@ -357,23 +364,23 @@ function shelf(host,blocks,r){
  const list=wrap('shelf'),tab=wrap('switch'),q=node('input','rd-search'),out=wrap('nested');
  const sets=blocks.map(resolve).filter(b=>b.notes.startsWith('|')).map(b=>({title:b.title.split(' · ')[0],rows:b.notes.split('\n').slice(2).filter(l=>l.startsWith('|')).map(l=>l.slice(1,-1).split('|').map(t=>t.trim()))}));
  if(!sets.length)return false;
- let group=0;q.type='search';q.placeholder='Искать по названию, автору и впечатлениям';
- const show=()=>{
-  list.replaceChildren();tab.replaceChildren();
+ let group=0,page=0;q.type='search';q.placeholder='Искать по названию, автору и впечатлениям';
+ const paging=wrap('tools');const show=()=>{
+  let total=0;list.replaceChildren();tab.replaceChildren();paging.replaceChildren();
   for(const [i,s] of sets.entries()){
-   const b=btn(s.title+' · '+s.rows.length,()=>{group=i;q.value='';show()});b.setAttribute('aria-pressed',String(i===group));tab.append(b)
+   const b=btn(s.title+' · '+s.rows.length,()=>{group=i;page=0;q.value='';show()});b.setAttribute('aria-pressed',String(i===group));tab.append(b)
   }
   for(const [i,s] of sets.entries()){
    if(!q.value&&i!==group)continue;
    for(const cols of s.rows){
-    if(!matches(cols.join(' '),q.value))continue;
+    if(!matches(cols.join(' '),q.value))continue;total++;if(total<=page*18||total>(page+1)*18)continue;
     const el=wrap('bookline');el.append(node('strong','',cols[0]),small(cols.length===3?cols[1]:s.title));
     if(cols.at(-1)!=='—')el.append(node('p','',cols.at(-1)));if(q.value&&cols.length===3)el.append(small(s.title));list.append(el)
    }
   }
-  if(!list.children.length)list.append(small('Совпадений нет'))
+  if(!total)list.append(small('Совпадений нет'));if(total>18){const back=btn('←',()=>{page--;show()}),next=btn('→',()=>{page++;show()});back.disabled=page===0;next.disabled=(page+1)*18>=total;paging.append(back,small((page*18+1)+'–'+Math.min((page+1)*18,total)+' из '+total),next)}
  };
- q.oninput=show;host.append(tab,q,list,out);show();
+ q.oninput=()=>{page=0;show()};host.append(tab,q,paging,list,out);show();
  for(const b of blocks.filter(b=>!b.notes.startsWith('|')))out.append(fold(b.title,h=>content(h,b,r)));return true
 }
 function routeMap(host,r){
@@ -506,6 +513,7 @@ function room(r){
    if(r.id==='sk-solution'){for(const b of r.blocks.filter(x=>x.solution))article.append(fold(b.title,h=>content(h,b,r)));} 
    if(r.id==='sk-study'){for(const b of r.blocks.slice(1))article.append(fold(b.title,h=>content(h,b,r),true));return}
    if(project)deliverables(article,r);
+   if(r.type==='profile'&&r.id!=='sk-me'){const reading=r.blocks.filter(b=>b.group==='Чтение');if(reading.length&&shelf(article,reading,r)){materialIndex(article,r);return}}
    if(r.id==='sk-design'){const log=wrap('nested');article.append(log);showChats(log,r);return}
    if(r.id==='sk-cases'){
     const metrics=wrap('stats');for(const [name,value] of r.metrics||[])metrics.append(wrap('number',node('strong','',value),small(name)));article.prepend(metrics);
