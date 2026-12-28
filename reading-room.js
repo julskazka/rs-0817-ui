@@ -52,6 +52,9 @@ function rich(host,txt){
   if(line.includes(' → ')&&!line.includes('http')&&line.length<225&&line.split(' → ').length>=3){
    const steps=wrap('steps');for(const word of line.split(' → '))steps.append(node('span','',word));host.append(steps);continue
   }
+  if(/^Собрать стратегию → https:\/\/t\.me\//.test(line)){
+   const a=node('a','rd-btn',line.split(' → ')[0]);a.href=line.split(' → ')[1];a.target='_blank';a.rel='noopener noreferrer';host.append(a);continue
+  }
   const p=node(/^#+ /.test(line)?'h3':'p','',line.replace(/^#+ /,'').replaceAll('**','').replaceAll('`',''));host.append(p)
  }
 }
@@ -92,7 +95,7 @@ function readRoom(r){
  for(const block of r.blocks){
   const d=node('details','rd-fold'),s=node('summary'),body=wrap('body');
   s.append(node('span','rd-meta',block.group||'Заметки'),node('strong','',block.title));d.append(s,body);
-  d.open=open.has(block.id);d.ontoggle=()=>{if(d.open)open.add(block.id);else open.delete(block.id)};
+  d.open=open.has(block.id);d.ontoggle=()=>{if(state.query?.trim())return;if(d.open)open.add(block.id);else open.delete(block.id)};
   rich(body,block.notes||'');
   if(block.file)media(body,block.file);
   if(block.source)body.append(node('small','rd-meta','Источник · '+block.source));
@@ -104,6 +107,8 @@ function readRoom(r){
  const show=q=>{let n=0;for(const {block:b,d} of items){
   d.hidden=q.trim()?!matches([b.group,b.title,b.notes,b.source].join(' '),q):index>=0&&(b.group||'Заметки')!==groups[index];
   if(!d.hidden)n++;
+  if(q.trim())d.open=!d.hidden&&n===1;
+  else if(!d.hidden)d.open=open.has(b.id);
  }info.textContent=n?'Материалов · '+n:'Совпадений нет'};
  tools.append(query('Поиск по всем темам',show),info);
  for(const [t,v] of [['Развернуть всё',true],['Свернуть всё',false]])tools.append(btn(t,()=>{for(const {d} of items)if(!d.hidden)d.open=v}));
@@ -123,6 +128,30 @@ detail=function(r){
  if(!state.chapter||state.chapter.startsWith('rd-'))return readRoom(r);
  if(r.type==='profile'&&state.chapter==='classic'){oldGeneric()}else oldDetail(r);
  const back=btn('← Вернуться к итогам',()=>entry(r));root.prepend(back)
+};
+const oldSearch=globalSearch;
+globalSearch=function(initial=''){
+ oldSearch(initial);
+ const input=formBody.querySelector('input'),dest=formBody.querySelector('.pv-list');
+ if(!input||!dest)return;
+ const find=()=>{
+  dest.querySelectorAll('.rd-hit').forEach(b=>b.remove());
+  const q=input.value.trim();if(!q)return;
+  let count=0;
+  for(const r of records){
+   if(r.archived||!r.id.startsWith('sk-'))continue;
+   for(const b of r.blocks||[]){
+    if(!matches([r.title,b.group,b.title,b.notes].join(' '),q))continue;
+    const hit=btn(r.title+' · '+b.title,()=>{
+     close();entry(r);
+     const d=root.querySelectorAll('.rd-fold')[r.blocks.indexOf(b)];
+     if(d){d.open=true;d.scrollIntoView({block:'center'})}
+    });hit.classList.add('rd-hit');dest.prepend(hit);
+    if(++count>=12)return
+   }
+  }
+ };
+ input.addEventListener('input',find);find()
 };
 if(dataState==='ready')render()
 })();
