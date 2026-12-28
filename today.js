@@ -28,6 +28,7 @@
   const summary=(type,id,accept)=>live.filter(r=>r.type===type&&!r.details?.catalogId).reduce((n,r)=>n+(r.id===id?(r.blocks||[]).slice(1).filter(accept).length:1),0);
   const cases=summary('cases','sk-cases',()=>true),solutions=summary('solutions','sk-solution',b=>b.solution),files=summary('important-files','sk-files',b=>!['Компетенции','Дизайн','Правила сборки','Воронки'].includes(b.group));
   const active=projects.filter(r=>r.status==='В работе'),unknown=projects.filter(r=>!r.status||r.status==='Не задан');
+  const courses=summary('education','sk-study',b=>b.group==='Курсы');
   const inbox=live.find(r=>r.id==='sk-design')?.dialogCount;
   const period=find('#period');period.value='all';try{const val=sessionStorage.getItem('sk-period');if([...period.options].some(x=>x.value===val))period.value=val}catch{}
   function focus(){
@@ -73,7 +74,7 @@
   }
   for(const x of meta){
     const k=x.dataset.section;
-    const roll={projects:['Проектов',projects.length],cases:['Кейсов',cases],solutions:['Решений',solutions],'important-files':['Файлов',files],inbox:['Диалогов',inbox],profile:['Разделов',new Set(live.find(r=>r.id==='sk-me')?.blocks.map(b=>b.group)||[]).size]};
+    const roll={education:['Курсов',courses],projects:['Проектов',projects.length],cases:['Кейсов',cases],solutions:['Решений',solutions],'important-files':['Файлов',files],inbox:['Диалогов',inbox],profile:['Разделов',new Set(live.find(r=>r.id==='sk-me')?.blocks.map(b=>b.group)||[]).size]};
     if(roll[k]?.[1]){x.textContent=roll[k][0]+' · '+roll[k][1];continue}
     let n=k==='archive'?records.filter(r=>r.archived).length:live.filter(r=>r.type===k&&!r.details?.catalogId).length;
     if(index.desk?.design){
