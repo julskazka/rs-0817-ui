@@ -31,7 +31,7 @@ const collectionBook=(()=>{
    return all
  }
  function words(r,i){
-   const b=book(r),s=b.sections[i];return [s.title,s.summary,titleFor(r),clients.find(x=>x.id===r.client)?.title||'',...entries(r,i).flatMap(x=>[x.title,x.body]),...b.solutions.filter(a=>a[0]===i).flat(),...(b.profile?.[0]===i?b.profile:[])].join(' ')
+   const b=book(r),s=b.sections[i];return [s.title,s.summary,s.aliases||'',titleFor(r),clients.find(x=>x.id===r.client)?.title||'',...entries(r,i).flatMap(x=>[x.title,x.body]),...b.solutions.filter(a=>a[0]===i).flat(),...(b.profile?.[0]===i?b.profile:[])].join(' ')
  }
  function matches(r,q){
    if(!book(r)||!q)return [];
@@ -116,10 +116,12 @@ const collectionBook=(()=>{
        })
      }
      [...s.open,...s.full].forEach((k,j)=>{
+       if(s.inlineOnly?.includes(k))return;
        const host=j<s.open.length?front:files;
        const before=host.children.length;source(host,r,k,showSource);
        if(host.children.length>before)map.set('-ref-'+j,host.lastElementChild)
      });
+     for(const [label,id,chapter] of s.jump||[]){const other=get(id);if(other)front.append(control(label+' →',()=>jump(other,chapter)))}
      if(!front.children.length)front.remove();
      if(!files.children.length)refs.remove();
      const history=(s.history||[]).filter(k=>resolve(r,k));if(history.length){

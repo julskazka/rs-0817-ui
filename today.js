@@ -68,6 +68,19 @@
   for(const x of meta){
     const k=x.dataset.section;
     let n=k==='archive'?records.filter(r=>r.archived).length:live.filter(r=>r.type===k&&!r.details?.catalogId).length;
+    if(index.desk?.design){
+     if(k==='solutions')n-=live.filter(r=>r.type==='solutions'&&r.details?.folders).length;
+     if(k==='inbox'||k==='archive'){
+      const kept=new Set(live.flatMap(r=>(r.details?.storedFiles||[]).map(x=>x.libraryFileId)));
+      const pending=new Set(),old=new Set();
+      for(const r of projects)for(const m of r.space.materials||[]){
+       const u=m.url||m.id;
+       if(m.url?.startsWith('https://chatgpt.com/library')&&!m.archived&&!kept.has(new URL(m.url).searchParams.get('file_id')))pending.add(u);
+       else if(m.archived||index.readingGuide?.[r.id]?.library?.history?.includes(m.id))old.add(u)
+      }
+      x.textContent=k==='inbox'?(n?'Входящих · '+n:'Ссылок без копии · '+pending.size):(n?'В архиве · '+n:'Версии и исходники');continue
+     }
+    }
     if(k==='solutions')n+=projects.reduce((a,r)=>a+(index.desk?.books?.[r.id]?.solutions?.length||0),0);
     const links=index.desk?.catalog?.[k]?.filter(([, , ,id])=>id==='@cases'?live.some(r=>r.type==='cases'):live.some(r=>r.id===id))||[];
     if(links.length){x.textContent='В подборке · '+(links.length+n);continue}
@@ -75,7 +88,7 @@
   }
  }
  find('#taskList').replaceChildren();find('#historyList').replaceChildren();find('#focusTitle').textContent='Загрузка задач…';
- for(const x of meta)x.textContent='…';
+ for(const x of meta)x.textContent='Открыть';
  window.homeHistory=()=>location.assign(url('projects'));
  if(!window.SkazkaData?.hasKey())notice('Библиотека не подключена');
  else draw().catch(()=>notice('Не удалось загрузить записи'));

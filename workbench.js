@@ -92,7 +92,7 @@ const workbench=(()=>{
   const lower=line('lower',line('topics',heading('В проекте'),topics(r)),line('right',heading('Под рукой'),access));
   const links=line('related');
   const others=records.filter(x=>x.type==='projects'&&!x.archived&&x.id!==r.id&&x.client===r.client);
-  if(others.length){
+  if(others.length&&r.client){
    links.append(node('h3','',client(r)?.title||'Мои проекты'));
    for(const x of others)links.append(btn(titleFor(x),()=>open(x)))
    lower.lastChild.append(links)
@@ -123,9 +123,9 @@ const workbench=(()=>{
    const ts=searchTerms(q.value);if(!ts.length)return hide();
    hits.hidden=false;
    const choices=[];
-   const add=(title,where,text,fn)=>{
+   const add=(title,where,text,fn,bonus=0)=>{
     let score=normalizeQuery(title)===normalizeQuery(q.value)?10:hasTerms(title,ts)?6:hasTerms(title+' '+where,ts)?4:hasTerms(title+' '+where+' '+text,ts)?2:0;
-    if(score)choices.push({title,where,fn,score})
+    if(score)choices.push({title,where,fn,score:score+bonus})
    };
    const b=book(r);
    for(const [title,text,k] of [...b.work.facts,...b.work.ideas,...b.work.calendar])add(title,b.sections[k].title,text,()=>link(r,k));
@@ -133,7 +133,13 @@ const workbench=(()=>{
    entries??=b.sections.map((s,i)=>collectionBook.entries(r,i));
    b.sections.forEach((s,i)=>{
     const key='shelf-'+i;
-    add(s.title,'Раздел',s.summary+' '+b.work.topics[i],()=>open(r,key));
+    if(s.special&&desk.design?.[s.special]){
+     const d=desk.design[s.special];
+     add(d.title,'Дизайн',d.aliases,()=>open(r,key));
+     d.tabs.forEach((tab,j)=>add(tab.title,d.title,library.tabWords(tab),()=>open(r,key+'-art-'+j),library.matchesTab(tab,d,ts)?12:0));
+     return
+    }
+    add(s.title,'Раздел',[s.summary,s.aliases,b.work.topics[i]].join(' '),()=>open(r,key));
     for(const a of entries[i])add(a.title,s.title,a.body,()=>open(r,key+a.end))
    });
    for(const [title,k] of b.work.quick)add(title,'Под рукой','',()=>{
@@ -364,7 +370,7 @@ const workbench=(()=>{
    for(const [i,s] of b.sections.entries()){
     const card=line('sourceCard'),body=line('sourceBody');
     const label=btn(s.title,()=>open(r,'shelf-'+i),'wk-sourceTitle');label.append(icon('arrow'));
-    const keys=s.open.filter(k=>!primary.has(k)&&!b.unitKeys?.hasOwnProperty(k)&&k[0]!=='@'&&/^[msk]:/.test(k));
+    const keys=s.special?[]:s.open.filter(k=>!primary.has(k)&&!b.unitKeys?.hasOwnProperty(k)&&k[0]!=='@'&&/^[msk]:/.test(k));
     for(const key of keys){
      const item=collectionBook.resolve(r,key);if(!item||seen.has(item.url||key))continue;
      if(item.url?.startsWith('https://chatgpt.com/library')&&!records.some(x=>x.details?.storedFiles?.some(f=>f.libraryFileId&&item.url.includes(f.libraryFileId))))continue;

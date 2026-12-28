@@ -109,7 +109,8 @@
   const rev=button('С отзывом',()=>{reviews=!reviews;draw()});
   const reset=()=>{reviews=false;tab='Все';q=search.value='';sort=sortBy.value='По полкам';draw();search.focus()};
   const controls=node('div','dk-books-tools'),chips=node('div','dk-tags');
-  controls.append(tabs,row(search,sortBy,rev,button('Сбросить',reset)),chips,count);root.append(controls,grid);
+  const genres=node('details','lb-fold');genres.append(node('summary','','Темы и теги'),chips);
+  controls.append(tabs,row(search,sortBy,rev,button('Сбросить',reset)),genres,count);root.append(controls,grid);
   for(const t of ['Все',...statuses]){
    const n=list.filter(b=>t==='Все'||t===b.status).length;
    const el=button(t+'  '+n,()=>{tab=t;draw()});el.className='dk-shelftab';tabs.append(el)
@@ -178,11 +179,13 @@
       for(const r of entries){
         if((folder&&group(r)!==folder)||(profileStatus&&(r.status||'Не задан')!==profileStatus))continue;
         const title=r===hero?r.title:booksOf(r)?'Мои книги':r.title.replace(/^(Мои характеристики|Мои ориентиры|Мой когнитивный профиль|Книги|Здоровье) · /,'').replace(/^./u,c=>c.toUpperCase());
-        if(!profileQuery||match([group(r),heading,title,r.title,r.notes,...(r.links||[]).map(x=>x.title)].join(' '),profileQuery)){
-          link(title,()=>booksOf(r)?openBook(r):go('profile',null,r.id),booksOf(r)?String(booksOf(r).length):'')
+        if(!profileQuery||match([group(r),heading,title,r.title,r.notes,...(desk.profileTopics?.[r.id]||[]).map(x=>x[0]),...(r.links||[]).map(x=>x.title)].join(' '),profileQuery)){
+          const j=profileQuery?desk.profileTopics?.[r.id]?.findIndex(([label,parts])=>match([label,...parts.map(n=>r.notes.split(/\n\n+/)[n])].join(' '),profileQuery)):-1;
+          link(title,()=>booksOf(r)?openBook(r):go('profile',null,r.id,j>=0?'part-'+j:''),booksOf(r)?String(booksOf(r).length):'')
         }
         if(r===hero&&!profileStatus){
           collectionBook.cross('profile',links,profileQuery);
+          if(desk.design&&(!profileQuery||match('Инки лисёнок стиль Inky Fox фирменный стиль',profileQuery)))link('Мой визуальный стиль',()=>go('important-files',null,null,'inky-fox'),'Inky Fox');
           if(desk.priceProject&&(!profileQuery||match('Мои прайсы цены Аня стоимость PDF тарифы',profileQuery)))link('Мои прайсы',atlas.goPrices,'3 аудитории · 6 PDF');
           if(r.details?.dossier){
             const jumps=node('div','sk-shortcuts');
@@ -223,7 +226,7 @@
      for(const x of examples)picks.append(button(x.title,()=>go('cases',null,x.id)));
      body.append(picks)
    }
-   for(const part of (r.notes||'').split(/\n\n+/)){
+   if(!library.groupProfile(r,body))for(const part of (r.notes||'').split(/\n\n+/)){
     const [first,...rest]=part.split('\n');
     if(rest.length&&examples.length&&!personal){
       const partBox=node('details','pf-chapter');
@@ -253,7 +256,9 @@
        });
        if(!list.children.length)list.append(empty('Совпадений нет'))
      }
-     body.append(row(search,label),list);drawFolders()
+     body.append(row(search,label),list);
+     const folder=r.details.folders.find(x=>x.id===state.chapter);
+     search.value=folder?.title||'';drawFolders(search.value)
    }
    const saved=r.details?.savedText;
    if(r.type==='solutions'&&saved?.path?.startsWith('solutions/resources/')){
@@ -274,8 +279,14 @@
      });
      holder.append(show);body.append(holder)
    }
-   if(r.type==='cases'&&desk.cases?.[r.id])body.prepend(atlas.gallery(r));
-   if(Array.isArray(r.links)){
+   if(r.type==='cases'&&desk.cases?.[r.id]){
+    const key=r.id.split('-').at(-1),subtitle=desk.caseTopics?.[key];
+    body.prepend(atlas.gallery(r));
+    if(subtitle)body.prepend(node('p','lb-case',subtitle));
+    if(r.id==='skazka-case-legacy'){const project=connected.find(x=>x.id==='polkhovskaya-legacy');if(project)body.append(button('Показатели и разрешение на публикацию',()=>go('projects',project.client,project.id,'shelf-3')))}
+   }
+   if(r.details?.tools&&desk.toolGroups)library.toolsPage(r,body);
+   else if(Array.isArray(r.links)&&!library.links(r,body)){
     const diary=r.id===desk.diary;
     if(diary){const main=node('div','at-picks');for(const x of r.links.filter(x=>x.url.includes('/Kfoxs-app/')&&!x.url.includes('github.com/')||x.url.endsWith('marathon-2027.pdf')))main.append(atlas.file(x));body.prepend(main)}
     const links=node('div','pv-stack');
@@ -295,11 +306,14 @@
    if(personal){
      const foot=node('details','sk-fold');foot.append(node('summary','','Связанные проекты и кейсы'));
      for(const x of connected)foot.append(button(x.title,()=>go(x.type,null,x.id)));body.append(foot)
-   }else for(const x of connected.filter(x=>x.type!=='cases'))body.append(button(x.title,()=>go(x.type,null,x.id)));
+   }else if(!desk.primaryLinks?.[r.id]&&!r.details?.tools&&!r.details?.folders&&r.type!=='cases'){
+    const peers=connected.filter(x=>x.type!=='cases'&&x.details?.folder!==r.details?.folder);
+    if(peers.length)body.append(...peers.map(x=>button(x.title,()=>go(x.type,null,x.id))))
+   }
    text.replaceWith(body);
    if(r.type==='profile')atlas.article(body);
    if(r.type!=='profile'||personal)return;
-   const related=records.filter(x=>x!==r&&x.type==='profile'&&!x.archived&&!x.details?.catalogId&&x.details?.folder===r.details.folder);
+   const related=records.filter(x=>x!==r&&!desk.primaryLinks?.[r.id]&&x.type==='profile'&&!x.archived&&!x.details?.catalogId&&x.details?.folder===r.details.folder);
    if(related.length)root.querySelector('.pv-body .pv-stack:last-child')?.append(box(node('h2','',r.details.folder),...related.map(item)))
  };
  globalSearch=function(initial=''){
