@@ -57,6 +57,7 @@ const folio=(()=>{
   }).catch(()=>area.replaceChildren(back,text('Оригинал не загрузился. Текст остаётся доступен.')))
  }
  function show(id,page=1,term=''){
+   if(id==='yearbook'&&desk.fieldbook?.year)return leaves.goYear(Math.min(desk.fieldbook.year.parts.length-1,Math.max(0,Number(page)-1)));
    const meta=cfg().docs?.[id];if(!meta||!rec(meta.route))return;
    const pane=modal(meta.title),area=row('reader'),head=row('readerbar'),body=row('copy');
    pane.classList.add('pj-source-modal');pane.append(area);area.append(head,body);
@@ -229,7 +230,7 @@ const folio=(()=>{
  function record(r,body){
   if(!cfg().docs)return;
   cite(r,'record',body);
-  if(r.id===desk.diary&&cfg().docs.yearbook)body.prepend(docLink('yearbook',1,'Читать личный сборник'));
+  if(!desk.fieldbook&&r.id===desk.diary&&cfg().docs.yearbook)body.prepend(docLink('yearbook',1,'Читать личный сборник'));
   if(r.details?.tools)body.classList.add('fo-toolpage')
  }
  function pick(type,k,id,run){
@@ -248,12 +249,12 @@ const folio=(()=>{
    if(seen.has(id)||!ts.every(t=>txt.includes(t)))continue;
    const m=cfg().docs[id];if(!rec(m.route))continue;
    const fragment=txt.slice(Math.max(0,txt.indexOf(ts[0])-32),txt.indexOf(ts[0])+64);
-   add(m.title+(m.count>1?' · стр. '+(j+1):''),'В тексте · …'+fragment+'…',txt,()=>show(id,j+1,q),-9);
+   add(id==='yearbook'&&desk.fieldbook?m.title+' · '+m.sections[j][1]:m.title+(m.count>1?' · стр. '+(j+1):''),'В тексте · …'+fragment+'…',txt,()=>show(id,j+1,q),-9);
    seen.add(id)
   }
  }
  function find(ts,add,q){
-   const e=cfg(),raw=normalizeQuery(q);
+   const e=cfg(),raw=normalizeQuery(q);leaves.yearSearch(add,ts,q);
    if(!e.version)return;
    for(const [type,groups] of Object.entries(desk.catalog||{}))for(const [category,title,desc,id,k] of groups){
     if(!rec(id)&&id!=='@cases')continue;

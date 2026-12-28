@@ -122,7 +122,7 @@ const collectionBook=(()=>{
        if(host.children.length>before)map.set('-ref-'+j,host.lastElementChild)
      });
      for(const [label,id,chapter] of s.jump||[]){const other=get(id);if(other)front.append(control(label+' →',()=>jump(other,chapter)))}
-     folio.section(r,i,body,cells,front);if(!front.children.length)front.remove();
+     folio.section(r,i,body,cells,front);leaves.topic(r,i,body,cells,front);if(!front.children.length)front.remove();
      if(!files.children.length)refs.remove();
      const history=(s.history||[]).filter(k=>resolve(r,k));if(history.length){
        const old=fold('Версии и служебные файлы · '+history.length,'bk-ref'),archive=node('div','bk-files');
@@ -180,7 +180,7 @@ const collectionBook=(()=>{
        const before=host.children.length;source(host,r,k,showSource);
        if(host.children.length>before)map.set('-ref-'+j,host.lastElementChild)
      });
-     folio.section(r,i,body,cells,front);if(!front.children.length)front.remove();
+     folio.section(r,i,body,cells,front);leaves.topic(r,i,body,cells,front);if(!front.children.length)front.remove();
      if(!files.children.length)refs.remove();
      const history=(s.history||[]).filter(k=>resolve(r,k));if(history.length){
        const old=fold('Версии и служебные файлы · '+history.length,'bk-ref'),archive=node('div','bk-files');

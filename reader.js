@@ -30,6 +30,7 @@ function staticView(input,host,name){
  copy(tpl.content,safeDoc.body);
  safeDoc.body.querySelectorAll('.toolbar,#mode,.builder-toolbar').forEach(x=>x.remove());
  if(!safeDoc.body.textContent.trim()&&!safeDoc.body.querySelector('img'))return false;
+ rules.push('body,main,#app,.app,.content,.page{filter:none!important;backdrop-filter:none!important;opacity:1!important;visibility:visible!important}body,html{overflow-y:auto!important}*{filter:none!important;backdrop-filter:none!important;animation:none!important}button,a{pointer-events:none!important}');
  const styles='data:text/css;charset=utf-8,'+encodeURIComponent([extCss,...rules].join('\n').replace(/@import[^;]*(;|$)/gi,'').replace(/url\s*\([^)]*\)/gi,'none'));
  const markup='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';style-src data:;img-src data:;form-action \'none\';base-uri \'none\'"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="'+styles+'"></head>'+safeDoc.body.outerHTML+'</html>';
  const view=node('iframe','fo-visual');view.title=name;view.setAttribute('sandbox','');view.referrerPolicy='no-referrer';
@@ -49,12 +50,12 @@ function show(bytes,name,host,depth=0){
  if(textTypes.test(name)){
    let value=new TextDecoder().decode(bytes);
    if(/html?$/.test(ext)){
-     try{staticView(value,host,name)}catch{}
+     let visual=false;try{visual=!!staticView(value,host,name)}catch{}
      const template=node('template');template.innerHTML=value;
      template.content.querySelectorAll('script,style,noscript,svg,template,head,iframe,object').forEach(x=>x.remove());
      template.content.querySelectorAll('p,br,section,h1,h2,h3,div,li,tr').forEach(x=>x.after('\n'));
      value=template.content.textContent.replace(/\s*\n\s*/g,'\n').trim()||'В этом HTML нет статического текста.';
-     host.append(node('small','pv-caption','Текст страницы без запуска сценариев'))
+     const words=node('details','lv-fold');words.open=!visual;words.append(node('summary','lv-summary','Читать текст страницы'),node('pre','sk-plain',value));host.append(words);return
    }
    host.append(node('pre','sk-plain',value));return
  }
@@ -109,6 +110,7 @@ document.addEventListener('click',e=>{
  if(url.href.startsWith(base)){
    let path;try{path=url.pathname.split('/blob/main/')[1].split('/').map(decodeURIComponent).join('/')}catch{return}
    if(!supported.test(path))return;
+   if(desk.fieldbook?.year&&path===desk.fieldbook.year.file){e.preventDefault();leaves.goYear(0);return}
    e.preventDefault();
    if(/\.(md|txt)$/i.test(path))window.SkazkaReadText(path,title);
    else openFile(path,null,title);

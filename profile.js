@@ -13,6 +13,7 @@
  const initial=new URLSearchParams(location.search);
  let q='',tab='Все',sort='По полкам',reviews=false,compact=false,focusId=initial.get('book'),profileQuery='',folder='',profileStatus='';
  function openBook(r,b){focusId=b?.id;if(b)nextBook=b;go('profile',null,r.id,b?'book-'+b.id:'')}
+ window.SkazkaSelectBook=openBook;
  function bookEditor(r,b){
   const list=booksOf(r);
   editForm(b?'Редактировать книгу':'Добавить книгу',[
@@ -102,12 +103,24 @@
  }
  let nextBook=null;
  const historyFilters=new Map();
- window.rememberReading=()=>{if(root.querySelector('.dk-shelf'))historyFilters.set(place,{q,tab,sort,reviews})};
- window.restoreReading=()=>{const entry=historyFilters.get(place);if(entry)({q,tab,sort,reviews}=entry)};
+ let restoredPage=-1,catalogVisit=-1,catalogId='';
+ window.rememberReading=()=>{
+  if(root.querySelector('.dk-shelf')){
+   historyFilters.set(place,{q,tab,sort,reviews,id:state.record});
+   if(historyFilters.size>80)historyFilters.delete(historyFilters.keys().next().value)
+  }
+ };
+ window.restoreReading=()=>{const entry=historyFilters.get(place);if(entry&&entry.id===new URL(location.href).searchParams.get('record')){({q,tab,sort,reviews}=entry);restoredPage=place}};
+ function enterCatalog(record){
+  if(restoredPage!==place&&(catalogVisit!==place||catalogId!==record.id)&&!state.chapter?.startsWith('book-')){
+   q='';tab='Все';reviews=!!record.details?.catalogId;sort='По полкам'
+  }
+  catalogVisit=place;catalogId=record.id;restoredPage=-1
+ }
  function catalog(r){
   if(nextBook){q='';reviews=false;tab='Все';nextBook=null}
   const wanted=(state.chapter||'').match(/^book-(.+)$/);
-  if(wanted)focusId=wanted[1];
+  if(wanted){focusId=wanted[1];const target=booksOf(r).find(b=>b.id===focusId);if(target&&(!(tab==='Все'||target.status===tab)||reviews&&!hasReview(target)||!match(textOf(target),q))){q='';tab='Все';reviews=false}}
   const list=booksOf(r);
   head(r.title,'',[button('Добавить книгу',()=>bookEditor(r),{icon:'plus'})],[['Обо мне',()=>go('profile')],['Книги']]);
   const tabs=node('div','dk-shelves'),grid=node('div','dk-shelf'),count=node('p','dk-count'),search=input('Название, автор, герой, тег или впечатление',q,v=>{q=v;draw()});
@@ -117,7 +130,7 @@
   const reset=()=>{reviews=false;tab='Все';q=search.value='';sort=sortBy.value='По полкам';draw();search.focus()};
   const controls=node('div','dk-books-tools'),chips=node('div','dk-tags');
   const genres=node('details','lb-fold');genres.append(node('summary','','Темы и теги'),chips);
-  controls.append(tabs,row(search,sortBy,rev,button('Сбросить',reset)),genres,count);root.append(controls,grid);
+  controls.append(tabs,row(search,sortBy,rev,button('Сбросить',reset)),genres,count);root.append(controls,grid);leaves.reading(r,controls,grid);
   for(const t of ['Все',...statuses]){
    const n=list.filter(b=>t==='Все'||t===b.status).length;
    const el=button(t+'  '+n,()=>{tab=t;draw()});el.className='dk-shelftab';tabs.append(el)
@@ -126,6 +139,8 @@
   for(const t of tags){const el=button(t,()=>{q=search.value=q===t?'':t;draw()});el.className='dk-tag';chips.append(el)}
   function draw(){
    grid.replaceChildren();
+   const recent=root.querySelector('.lv-recent');if(recent)recent.hidden=!!q||reviews||tab!=='Все'||sort!=='По полкам';
+   const mark=root.querySelector('.lv-reading>.lv-heading');if(mark)mark.hidden=!reviews;
    [...tabs.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(['Все',...statuses][i]===tab)));
    [...chips.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(tags[i]===q)));
    rev.setAttribute('aria-pressed',String(reviews));
@@ -138,7 +153,7 @@
    let last=null;
    for(const b of rows){
     if(sort==='По полкам'&&last!==b.status){last=b.status;grid.append(node('h2','dk-shelf-heading',last+' · '+rows.filter(t=>t.status===last).length))}
-    const line=node('article','dk-book');line.dataset.shelf=statuses.indexOf(b.status);if(sort==='По полкам')line.classList.add('dk-grouped');
+    const line=node('article','dk-book');line.dataset.page=b.id;line.dataset.shelf=statuses.indexOf(b.status);if(sort==='По полкам')line.classList.add('dk-grouped');
     const top=node('button','dk-book-line');top.type='button';
     const meta=node('span','dk-book-info');meta.append(node('strong','',b.title));
     if(b.author||b.aliases)meta.append(node('small','',[b.author,b.aliases].filter(Boolean).join(' · ')));
@@ -179,7 +194,7 @@
   function draw(){
     list.replaceChildren();
     const hero=rows.find(x=>x.id==='ya-self-experience');
-    if(!profileQuery&&!folder&&!profileStatus)folio.identity(list,hero);
+    list.classList.remove('lv-profile');if(!profileQuery&&!folder&&!profileStatus){if(leaves.profile(list,hero))return;folio.identity(list,hero)}
     const sections=[...(hero?[['Профессия',[hero]]]:[]),...groups.map(g=>[g,rows.filter(x=>x!==hero&&group(x)===g)])];
     for(const [name,entries] of sections){
       const section=node('section','sk-line'),label=node('div','sk-label'),links=node('div','sk-items');
@@ -190,11 +205,22 @@
       }
       for(const r of entries){
         if((folder&&group(r)!==folder)||(profileStatus&&(r.status||'Не задан')!==profileStatus))continue;
-        const title=r===hero?r.title:booksOf(r)?'Мои книги':r.title.replace(/^(Мои характеристики|Мои ориентиры|Мой когнитивный профиль|Книги|Здоровье) · /,'').replace(/^./u,c=>c.toUpperCase());
-        if(!profileQuery||match([group(r),heading,title,r.title,r.notes,...(desk.profileTopics?.[r.id]||[]).map(x=>x[0]),...(r.links||[]).map(x=>x.title)].join(' '),profileQuery)){
+        const v=desk.fieldbook,alias=v?.nameMap?.[r.id],current=alias&&v.originalTitle[r.id]===r.title;
+        const title=current?alias:r===hero?r.title:booksOf(r)?'Мои книги':r.title.replace(/^(Мои характеристики|Мои ориентиры|Мой когнитивный профиль|Книги|Здоровье) · /,'').replace(/^./u,c=>c.toUpperCase());
+        if(!profileQuery||match([group(r),heading,title,r.title,r.notes,v?.personal?.[r.id]?.lead,v?.hint?.[r.id],...(desk.profileTopics?.[r.id]||[]).map(x=>x[0]),...(r.links||[]).map(x=>x.title)].join(' '),profileQuery)){
           const j=profileQuery?desk.profileTopics?.[r.id]?.findIndex(([label,parts])=>match([label,...parts.map(n=>r.notes.split(/\n\n+/)[n])].join(' '),profileQuery)):-1;
           if(!(r===hero&&desk.edition&&!profileQuery&&!folder&&!profileStatus))link(title,()=>booksOf(r)?openBook(r):go('profile',null,r.id,j>=0?'part-'+j:''),booksOf(r)?String(booksOf(r).length):'')
         }
+        if(profileQuery&&r.id===v?.yearId){
+         const day=norm(profileQuery).match(/(?:^| )день 0?(\d{1,2})(?: |$)/);
+         v.year.parts.slice(0,26).forEach(([name,,,n],i)=>{
+          if(day&&Number(day[1])!==n)return;
+          const item=n?'День '+n+' · '+name:name;
+          if(match(item+' '+(n?'теория':v.year.aliases[i])+' Кехо',profileQuery))link(item,()=>leaves.goYear(n&&/теор/i.test(profileQuery)?i+20:i),v.lessonTitle)
+         })
+        }
+        if(booksOf(r)&&profileQuery&&match('Мои отзывы и обсуждения',profileQuery)&&v?.reviews&&records.some(t=>t.id===v.reviews&&!t.archived))
+         link('Мои отзывы и обсуждения',()=>go('profile',null,v.reviews));
         if(r===hero&&!profileStatus){
           collectionBook.cross('profile',links,profileQuery);
           if(desk.design&&(!profileQuery||match('Инки лисёнок стиль Inky Fox фирменный стиль',profileQuery)))link('Мой визуальный стиль',()=>go('important-files',null,null,'inky-fox'),'Inky Fox');
@@ -202,8 +228,8 @@
           if(r.details?.dossier){
             const jumps=node('div','sk-shortcuts');
             for(const [label,key] of [['С Аней','partner'],['Навыки','ability'],['Переписка','full']]){
-             if(!profileQuery&&desk.edition&&key==='partner'||profileQuery&&!match(label,profileQuery))continue;
-             const dest=button(label,()=>go('profile',null,r.id,key));dest.className='sk-shortcut';jumps.append(dest)
+             if(!profileQuery&&desk.edition&&key==='partner'||profileQuery&&!match([label,key==='full'?'Весь сохранённый диалог с Аней':key==='partner'?'К чему пришли с Аней':key==='ability'?'Что я умею':''].join(' '),profileQuery))continue;
+             const dest=button(key==='full'?'Весь диалог с Аней':key==='partner'?'К чему пришли с Аней':key==='ability'?'Что я умею':label,()=>go('profile',null,r.id,key));dest.className='sk-shortcut';jumps.append(dest)
             }
             if(jumps.children.length)links.append(jumps)
           }
@@ -214,18 +240,18 @@
       }
       if(links.children.length){section.append(label,links);list.append(section)}
     }
-    if(!list.children.length)list.append(empty('Ничего не найдено. Измени запрос или сбрось фильтры.'))
+    if(!list.children.length)list.append(empty('В выбранных разделах совпадений нет.'),button('Искать во всей «Сказке»',()=>globalSearch(profileQuery)))
   }
   draw()
  };
- let prior='';
+
  detail=function(r){
    if((r.type!=='profile'&&r.type!=='cases'&&r.type!=='solutions')||r.archived)return oldDetail(r);
-   if(r.details?.catalogId){const target=records.find(x=>x.id===r.details.catalogId&&!x.archived);if(target){if(prior!==r.id){reviews=true;tab='Все';q=''}prior=r.id;return catalog(target)}}
-   prior=r.id;
-   if(booksOf(r))return catalog(r);
+   if(r.details?.catalogId){const target=records.find(x=>x.id===r.details.catalogId&&!x.archived);if(target){enterCatalog(r);return catalog(target)}}
+   if(booksOf(r)){enterCatalog(r);return catalog(r)}
    if(r.details?.dossier)return dossier(r);
    oldDetail(r);
+   if(leaves.record(r))return;
    const text=root.querySelector('.pv-note');
    if(!text||(!r.details?.folder&&r.type==='profile'))return;
    let body=node('div','pf-article');
@@ -323,7 +349,7 @@
     const peers=connected.filter(x=>x.type!=='cases'&&x.details?.folder!==r.details?.folder);
     if(peers.length)body.append(...peers.map(x=>button(x.title,()=>go(x.type,null,x.id))))
    }
-   text.replaceWith(body);
+   text.replaceWith(body);if(r.details?.tools||r.details?.folders)leaves.decorate(r);
    if(r.type==='profile')atlas.article(body);
    if(r.type!=='profile'||personal)return;
    const related=records.filter(x=>x!==r&&!desk.primaryLinks?.[r.id]&&x.type==='profile'&&!x.archived&&!x.details?.catalogId&&x.details?.folder===r.details.folder);

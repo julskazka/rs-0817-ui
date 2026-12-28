@@ -171,7 +171,8 @@ const library=(()=>{
    }
    const more=(r.links||[]).filter(x=>!x.url.includes('lesson')&&!x.url.includes('/g/')&&!x.url.endsWith('/personal-tools.md')&&hasTerms(x.title,terms));
    for(const entry of more){
-    const group=stack('toolgroup',title(entry.title.split(' · ')[0]),file(entry.title.endsWith('ZIP')?'Открыть комплект':entry.title,entry.url));index.append(group)
+    const group=stack('toolgroup',title(entry.title.split(' · ')[0]),file(entry.title.endsWith('ZIP')?'Открыть комплект':entry.title,entry.url));if(entry.url.endsWith('/launch-architect.zip')&&desk.fieldbook?.toolNote)group.querySelector('h2').after(node('p','lb-hint',desk.fieldbook.toolNote));
+    index.append(group)
    }
    const raw=r.links?.find(x=>x.url.endsWith('/personal-tools.md'));
    if(raw&&!search.value)index.append(fold('Опись инструментов',file('Открыть опись',raw.url)));

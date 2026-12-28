@@ -65,10 +65,15 @@ const workbench=(()=>{
  }
  function topics(r,i){
   const el=node('nav','wk-contents');el.setAttribute('aria-label','Темы проекта');
-  config(r).topics.forEach((label,j)=>{
-   const e=btn(label,()=>open(r,'shelf-'+j),'wk-topic');e.prepend(node('span','wk-number',String(j+1).padStart(2,'0')));
-   e.append(icon('arrow'));if(i===j)e.setAttribute('aria-current','page');el.append(e)
-  });return el
+  const groups=i==null?null:desk.fieldbook?.sections?.[r.id]?.areas;
+  const labels=config(r).topics;
+  for(const [caption,order]of groups||[['',labels.map((_,j)=>j)]]){
+   if(caption)el.append(node('strong','lv-asideLabel',caption));
+   for(const j of order){
+    const e=btn(labels[j],()=>open(r,'shelf-'+j),'wk-topic');e.dataset.step=j;
+    e.append(icon('arrow'));if(i===j)e.setAttribute('aria-current','page');el.append(e)
+   }
+  }return el
  }
  function home(r,pane){
   const m=model(r),page=line('home'),lanes=line('lanes');folio.start(r,page);
@@ -111,7 +116,7 @@ const workbench=(()=>{
    }
    page.append(fastNav)
   }
-  page.append(lanes,lower);folio.more(r,lower.lastChild);pane.append(page)
+  page.append(lanes,lower);folio.more(r,lower.lastChild);pane.append(page);leaves.project(r,page,lanes,m,lower)
  }
  function editorMenu(r,groups){
   const body=modal('Разделы проекта'),menu=line('menu');
@@ -194,7 +199,8 @@ const workbench=(()=>{
    modalBody.append(list)
   });crumb.append(node('span','','/'),picker);
   const title=heading(titleFor(r),1);title.append(node('span','wk-stage',m.stage));
-  const intro=line('intro',title);if(home)intro.append(node('p','',m.brief));
+  const intro=line('intro',title);if(home&&!desk.fieldbook?.sections?.[r.id])intro.append(node('p','',m.brief));
+  if(home&&desk.fieldbook?.sections?.[r.id]){const info=node('details','lv-purpose');info.append(node('summary','',desk.fieldbook.sections[r.id].question),node('p','',m.brief));intro.append(info)}
   const tabs=node('nav','wk-tabs');tabs.setAttribute('aria-label','Страницы проекта');
   for(const [k,label] of [['overview','Рабочий стол'],['tasks','Задачи'],['questions','Решения'],['board','Доска'],['materials','Материалы']]){
    const unfinished=r.space.tasks.filter(t=>!t.archived&&!['Готово','Отложено'].includes(t.status)).length;
@@ -210,12 +216,19 @@ const workbench=(()=>{
   const i=+hit[1],nav=topics(r,i),sheet=line('sheet'),toc=line('aside',btn('← Рабочий стол',()=>open(r)),nav);
   const layout=line('reading',toc,sheet),select=node('select','wk-select');
   select.setAttribute('aria-label','Переключить тему');
-  book(r).sections.forEach((s,j)=>{const opt=node('option','',s.title);opt.value=j;select.append(opt)});
+  const groups=desk.fieldbook?.sections?.[r.id]?.areas||[['',book(r).sections.map((_,j)=>j)]],order=groups.flatMap(x=>x[1]);
+  for(const [name,indices]of groups){
+   const target=name?node('optgroup'):select;
+   if(name){target.label=name;select.append(target)}
+   for(const j of indices){const opt=node('option','',book(r).sections[j].title);opt.value=j;target.append(opt)}
+  }
   select.value=i;select.onchange=()=>open(r,'shelf-'+select.value);toc.append(select);pane.append(layout);
   collectionBook.project(r,sheet,showSource);
   const pager=line('pager');
-  if(i>0)pager.append(btn('← '+book(r).sections[i-1].title,()=>open(r,'shelf-'+(i-1))));
-  if(i+1<book(r).sections.length)pager.append(btn(book(r).sections[i+1].title+' →',()=>open(r,'shelf-'+(i+1))));
+  requestAnimationFrame(()=>{const active=nav.querySelector('[aria-current]');if(active&&toc.isConnected&&toc.scrollHeight>toc.clientHeight)toc.scrollTop=Math.max(0,active.offsetTop-toc.clientHeight/2)});
+  const pos=order.indexOf(i),prev=order[pos-1],next=order[pos+1];
+  if(prev!=null)pager.append(btn('← '+book(r).sections[prev].title,()=>open(r,'shelf-'+prev)));
+  if(next!=null)pager.append(btn(book(r).sections[next].title+' →',()=>open(r,'shelf-'+next)));
   sheet.append(pager)
  }
  function directory(c){
@@ -385,8 +398,11 @@ const workbench=(()=>{
    if(special.children.length)pane.append(line('highlights',special));
    const primary=new Set(view.quick.map(v=>v[1]));
    for(const key of primary){if(typeof key==='string'){const item=collectionBook.resolve(r,key);if(item?.url)seen.add(item.url)}}
-   for(const [i,s] of b.sections.entries()){
-    const card=line('sourceCard'),body=line('sourceBody');
+   const arrangement=desk.fieldbook?.sections?.[r.id]?.areas||[['',b.sections.map((s,j)=>j)]];
+   for(const [caption,indices]of arrangement){
+    if(caption&&arrangement.length>1)groups.append(node('h3','lv-shelfhead',caption));
+    for(const i of indices){
+    const s=b.sections[i],card=line('sourceCard'),body=line('sourceBody');
     const label=btn(s.title,()=>open(r,'shelf-'+i),'wk-sourceTitle');label.append(icon('arrow'));
     const keys=s.special?[]:s.open.filter(k=>!primary.has(k)&&!b.unitKeys?.hasOwnProperty(k)&&k[0]!=='@'&&/^[msk]:/.test(k));
     for(const key of keys){
@@ -398,6 +414,7 @@ const workbench=(()=>{
     const unitCount=s.open.filter(k=>b.unitKeys?.[k]!=null).length;
     card.append(label,node('p','',unitCount?'Вкладки плана · '+unitCount:s.summary));
     if(body.children.length)card.append(body);groups.append(card)
+    }
    }
    pane.append(groups)
   }
