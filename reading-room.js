@@ -205,6 +205,7 @@ function workspaceView(r,key){
  const areas=groups.filter(g=>!['Главное','Обзор'].includes(g));
  if(areas.length){article.append(boxTitle('Все темы'));groupList(article,r,areas)}
  const linked=current('sk-cases')?.blocks.find(b=>b.target===r.id);
+ if(linked?.funnels)showFunnel(article,linked);
  if(linked)article.append(tile('Кейс · '+linked.title,'Посмотреть цифры и слайды',()=>gotoBlock(current('sk-cases'),linked)));
  article.append(wrap('tools',btn('Все материалы',()=>entry(r,'library')),btn('Вложения',()=>entry(r,'zip')),btn('Переписки',()=>entry(r,'dialogs'))));
  sourcesFor(article,r)
@@ -481,7 +482,11 @@ function attachment(host,a,file){
     if(lines.length)longText(result,lines.join('\n'));else result.append(small('Текст не найден. Откройте оригинал.'))
    }catch{result.append(small('Для чтения этого документа скачайте оригинал.'))}
   }else if(mime){const img=node('img');img.alt=a.name;img.src=url;result.append(img)}
-  else if(['txt','md','csv','vtt','json','css','js','html'].includes(a.ext)){
+  else if(['vtt','srt'].includes(a.ext)){
+   const str=new TextDecoder().decode(buf),sections=captionParts(str);
+   if(sections.length)landing(result,{sections});else longText(result,str)
+  }
+  else if(['txt','md','csv','json','css','js','html'].includes(a.ext)){
    let str=new TextDecoder().decode(buf);if(a.ext==='html')str=str.replace(/<!--[\s\S]*?-->|<(script|style|head|svg|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,' ').replace(/<\/?(?:p|br|li|div|section|article|h[1-6]|tr)\b[^>]*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/[ \t]+/g,' ').replace(/\s*\n\s*/g,'\n').trim()||'Текст создаётся программой. Доступен исходный HTML.';const page=wrap('nested'),tools=wrap('tools');let n=0;
    const draw=()=>{const limit=Math.max(1,Math.ceil(str.length/16000));n=Math.min(limit-1,Math.max(0,n));page.replaceChildren();tools.replaceChildren(btn('←',()=>{n--;draw()}),small((n+1)+' / '+limit),btn('→',()=>{n++;draw()}));const part=str.slice(n*16000,n*16000+16000);if(['md','txt','html'].includes(a.ext))longText(page,part);else page.append(node('pre','',part))};draw();result.append(tools,page)
   }else result.append(small('Оригинал доступен для скачивания.'));
@@ -539,7 +544,7 @@ async function transcript(host,c,origin=''){
    const s=(m.content.parts||[m.content.text]).map(p=>typeof p==='string'?p:p?.text||'').join('\n').trim();
    if(s)rows.push([m.create_time||0,m.author.role==='user'?'Я':'GPT',s,main.has(id),id])
   }
-  rows.sort((a,b)=>a[0]-b[0]);let page=0,branch=false,newest=true,locate=!!origin;
+  rows.sort((a,b)=>a[0]-b[0]);let page=0,branch=!!origin&&rows.some(a=>a[4]===origin&&!a[3]),newest=true,locate=!!origin;
   const filter=node('select','rd-search');filter.setAttribute('aria-label','Что показать в переписке');
   const tests=[['Все сообщения',()=>true],['Мои сообщения',a=>a[1]==='Я'],['Ответы GPT',a=>a[1]==='GPT'],['Итоги и версии',a=>/итог|финальн|согласован|готов[ао]|актуальн|зафиксир|утвержд|верси[яию]/i.test(a[2])],['Правки и требования',a=>a[1]==='Я'&&/хочу|нужно|важно|убери|не надо|измен|исправ|оставь|замен|сдела|давай/i.test(a[2])],['Файлы и ссылки',a=>/https?:|sandbox:|\.(pdf|docx|xlsx|md|zip|html|jpg|png|webp)\b/i.test(a[2])]];
   for(const [i,v] of tests.entries()){const opt=node('option','',v[0]);opt.value=i;filter.append(opt)}
@@ -631,7 +636,61 @@ function locationPrices(host,r,titled=true){
  q.oninput=size.onchange=draw;if(titled)host.append(boxTitle('Цены по городам'));host.append(small('Ответы участников на дату сбора. Нажмите на строку, чтобы прочитать комментарий.'),wrap('tools',q,size,total),rows);draw()
 }
 
+function captionParts(str,plan=[]){
+ const sections=[];let part=-1;
+ for(const chunk of str.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split(/\n[ \t]*\n+/)){
+  const lines=chunk.trim().split('\n'),at=lines.findIndex(s=>/^(?:\d+:)?\d\d:\d\d[.,]\d+\s+-->/.test(s));
+  if(at===-1)continue;
+  const mark=lines[at].split(/[.,]/)[0].replace(/^00:(?=\d\d:\d\d)/,'')||'00:00',value=lines.slice(at+1).join(' ').replace(/<[^>]*>/g,'').trim();
+  if(!value)continue;
+  const title=plan.find(x=>x[0]===mark)?.[1];
+  const t=mark.split(':').reduce((a,b)=>a*60+(+b),0);
+  if(title||!sections.length||(!plan.length&&t>=part+180)){
+   sections.push([mark+' · '+(title||value.slice(0,48)+(value.length>48?'…':'')),'']);part=t
+  }
+  const row=sections.at(-1);row[1]+=(row[1]?'\n\n':'')+mark+'  '+value
+ }
+ return sections
+}
+function localMeeting(host,b){
+ const draw=async h=>{
+  h.replaceChildren();
+  if(!sourceFile){sourceChooser(h,()=>draw(h));return}
+  const f=sourceFile;
+  try{
+   h.append(small('Открываю расшифровку…'));
+   const {items}=await attachments(),a=items.find(x=>x.pos[0]===b.captions.start);
+   if(!a||!a.key||a.pos[2]>1e7)throw Error();
+   const buf=await extractLocal(f,a.pos,k=>k===a.key&&k.endsWith('.dat'));
+   const sections=captionParts(new TextDecoder().decode(buf),b.captions.chapters);
+   if(!sections.length||sourceFile!==f)throw Error();
+   h.replaceChildren(small('Оригинал с личными подробностями · только на этом устройстве. Распознавание речи может содержать ошибки.'));
+   landing(h,{sections})
+  }catch{h.replaceChildren(small('Расшифровка не найдена в этом файле. Выберите исходный ZIP экспорта.'));sourceChooser(h,()=>draw(h))}
+ };
+ host.append(fold('Весь разговор по темам и минутам · из ZIP',draw))
+}
+function showFunnel(host,b){
+ if(!b?.funnels?.length)return;
+ const box=wrap('funnel'),bar=wrap('switch'),view=wrap('nested');
+ const pct=(n,d)=>(n/d*100).toFixed(1).replace('.',',')+'%';
+ let selected=0;
+ function draw(){
+  bar.replaceChildren();view.replaceChildren();
+  if(b.funnels.length>1)b.funnels.forEach(([label],i)=>{const a=btn(label,()=>{selected=i;draw()});a.setAttribute('aria-pressed',String(i===selected));bar.append(a)});
+  const [label,start,form,done,note]=b.funnels[selected];
+  view.append(node('h3','',pct(done,start)+' регистраций от открытий · '+label));
+  for(const [t,n,prev] of [['Открыли страницу',start],['Перешли к форме',form,start],['Зарегистрировались',done,form]]){
+   const meter=node('meter');meter.min=0;meter.max=start;meter.value=n;meter.setAttribute('aria-label',t);
+   view.append(wrap('funnelstep',node('span','',t),node('strong','',String(n)),meter));
+   if(prev)view.append(small(pct(n,prev)+' от предыдущего шага · разница '+(prev-n)))
+  }
+  view.append(node('p','',note),small('Расчёт по таблице из переписки о портфолио. Учтены регистрации, посещаемость эфира неизвестна.'))
+ }
+ box.append(bar,view);host.append(box);draw()
+}
 function assetText(host,b,owner){
+ if(b.funnels)showFunnel(host,b);
  if(b.calculation?.kind==='pilot')pilotCalculator(host,b);
  if(b.swatches)swatchPicker(host,b);if(b.gallery?.length)gallery(host,b);if(b.editorial)host.append(small(b.editorial));
  if(b.file&&!b.pages){const tags=wrap('tools');tags.append(small((owner?.title||'')+'  ·  '+b.file.name.split('.').pop().toUpperCase()+'  ·  '+Math.ceil(b.file.size/1024)+' КБ'));media(tags,b.file);host.append(tags)}
@@ -649,6 +708,7 @@ function assetText(host,b,owner){
  if(b.map&&b.link==='https://julskazka.github.io/helium-map/'){
   const frame=node('iframe','rd-map');frame.title=b.title;frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox','allow-scripts');frame.src=b.link;host.append(frame)
  }
+ if(b.captions)localMeeting(host,b);
  if(b.map)locationPrices(host,owner);landing(host,b,owner);if(current(b.target))host.append(btn('Открыть · '+current(b.target).title,()=>b.toGroup?openGroup(current(b.target),b.toGroup):entry(current(b.target))))
 }
 function content(host,raw,r){
@@ -939,7 +999,7 @@ function room(r){
     const tiles=wrap('outputs'),sheet=wrap('nested');article.append(tiles,sheet);
     for(const b of r.blocks.slice(1)){
      const card=btn('',()=>gotoBlock(r,b));
-     card.append(small(b.notes.match(/\d+,\d+%/)?.[0]||b.group),node('strong','',b.title));tiles.append(card)
+     card.append(small(b.funnels?.length>1?b.funnels.map(([t,n,,v])=>t+' '+(100*v/n).toFixed(1).replace('.',',')+'%').join(' · '):b.notes.match(/\d+,\d+%/)?.[0]||b.group),node('strong','',b.title));tiles.append(card)
     }if(r.blocks[1]){const b=r.blocks[1];sheet.append(node('h3','',b.title));content(sheet,b,r)}return
    }
    const menu=wrap('overview');
