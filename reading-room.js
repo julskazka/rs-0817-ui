@@ -180,6 +180,7 @@ function workspaceView(r,key){
  stages(el,r);
  el.append(article);
  if(r.id==='sk-is-3')playCost(article,r);
+ const calc=r.blocks.find(b=>b.calculation?.kind==='pilot');if(calc)article.append(fold(calc.title,h=>content(h,calc,r)));
  if(r.id==='sk-jg-1'&&current('sk-me')){
    const me=current('sk-me');article.append(boxTitle('Мои прайсы'));
    priceView(article,me.blocks.filter(v=>v.group==='Прайсы'));article.append(wrap('tools',btn('Услуги и опыт',()=>entry(me)),btn('Как собрать',()=>entry(current('sk-vibe')||r,'library'))))
@@ -588,7 +589,50 @@ async function showChats(host,r){
   const draw=()=>{const hits=rows.filter(x=>matches([x.title,x.first,x.end,x.rule,x.last,x.files?.join(' ')].join(' '),q.value));list.replaceChildren(small('Диалогов · '+hits.length));for(const x of hits.slice().reverse())list.append(conversation(x))};q.oninput=draw;draw()
  }catch{host.textContent='Не удалось загрузить указатель. Обнови страницу или проверь доступ.'}
 }
+
+function pilotCalculator(host,b){
+ const form=wrap('colors'),out=wrap('sum');
+ const values=b.calculation.values;
+ const fields=['Участников','Билет, ₽','Партнёров','Расходы, ₽'].map((label,i)=>{
+  const el=node('label'),input=node('input','rd-search');input.type='number';input.min=i===2?'1':'0';input.step=i===0||i===2?'1':'0.01';input.value=String(values[i]);input.oninput=update;
+  el.append(small(label),input);form.append(el);return input
+ });
+ out.setAttribute('aria-live','polite');
+ function update(){
+  out.replaceChildren();
+  const [count,price,people,cost]=fields.map(v=>Number(v.value));
+  if(fields.some(x=>x.value===''||!Number.isFinite(Number(x.value))||Number(x.value)<0)||people<1||!Number.isInteger(count)||!Number.isInteger(people)||!Number.isSafeInteger(Math.round(count*price*100))){out.append(desc('Введите неотрицательные суммы и целое число участников. Партнёров должно быть не меньше одного.'));return}
+  const income=price*count,balance=income-cost;
+  for(const [label,value]of [['Выручка',income],['После расходов',balance],['На одного при равном делении',balance/people]])out.append(wrap('money',small(label),node('b','',value.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽')))
+ }
+ host.append(form,out,btn('Вернуть пример',()=>{fields.forEach((v,i)=>v.value=String(values[i]));update()}));update()
+}
+function locationPrices(host,r,titled=true){
+ const city=r.blocks.filter(x=>x.group==='Цены по городам');
+ if(!city.length)return;
+ const q=node('input','rd-search'),size=node('select','rd-btn'),total=small(''),rows=wrap('nested');
+ q.type='search';q.placeholder='Город, область или комментарий';q.value='';size.setAttribute('aria-label','Объём баллона');
+ const data=city.flatMap(b=>b.notes.split('\n\n').slice(1).map(line=>{
+  const amount=line.match(/^([\d \u00a0]+₽)/)?.[1]||'Уточнить';
+  const volume=line.split(' · ')[1];
+  return {b,line,amount,volume:/^\d+([,.]\d+)?\s*л$/.test(volume)?volume:'Без объёма'}
+ }));
+ for(const v of ['Все объёмы',...new Set(data.map(x=>x.volume))]){const o=node('option','',v);o.value=v;size.append(o)}
+ size.value='Все объёмы';
+ function draw(){
+  const found=data.filter(x=>(size.value==='Все объёмы'||size.value===x.volume)&&matches(x.b.title+' '+x.b.notes,q.value));
+  rows.replaceChildren();total.textContent='Точек · '+new Set(found.map(x=>x.b.id)).size+'   /   Цен · '+found.length;
+  for(const {b,line,amount,volume}of found) {
+   const row=btn('',()=>gotoBlock(r,b));row.classList.add('bk-price');
+   row.append(node('strong','',b.title.split(' · ')[0]),small([volume,line.match(/\d{4}-\d{2}-\d{2}/)?.[0]].filter(Boolean).join(' · ')),node('b','',amount));rows.append(row)
+  }
+  if(!found.length)rows.append(desc('Нет записей с такими условиями.'))
+ }
+ q.oninput=size.onchange=draw;if(titled)host.append(boxTitle('Цены по городам'));host.append(small('Ответы участников на дату сбора. Нажмите на строку, чтобы прочитать комментарий.'),wrap('tools',q,size,total),rows);draw()
+}
+
 function assetText(host,b,owner){
+ if(b.calculation?.kind==='pilot')pilotCalculator(host,b);
  if(b.swatches)swatchPicker(host,b);if(b.gallery?.length)gallery(host,b);if(b.editorial)host.append(small(b.editorial));
  if(b.file&&!b.pages){const tags=wrap('tools');tags.append(small((owner?.title||'')+'  ·  '+b.file.name.split('.').pop().toUpperCase()+'  ·  '+Math.ceil(b.file.size/1024)+' КБ'));media(tags,b.file);host.append(tags)}
  if(b.quiz)quizView(host,b);
@@ -605,7 +649,7 @@ function assetText(host,b,owner){
  if(b.map&&b.link==='https://julskazka.github.io/helium-map/'){
   const frame=node('iframe','rd-map');frame.title=b.title;frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox','allow-scripts');frame.src=b.link;host.append(frame)
  }
- landing(host,b,owner);if(current(b.target))host.append(btn('Открыть · '+current(b.target).title,()=>b.toGroup?openGroup(current(b.target),b.toGroup):entry(current(b.target))))
+ if(b.map)locationPrices(host,owner);landing(host,b,owner);if(current(b.target))host.append(btn('Открыть · '+current(b.target).title,()=>b.toGroup?openGroup(current(b.target),b.toGroup):entry(current(b.target))))
 }
 function content(host,raw,r){
  const b=resolve(raw);if(b.draft)host.append(small('Черновик · формулировки и цифры требуют проверки'));const owner=raw.ref?current(raw.ref[0]):r;assetText(host,b,owner);
@@ -913,6 +957,7 @@ function room(r){
   }
   article.append(node('h2','',searching?'Найдено · '+blocks.length:chosen||'Материалы'));
   if(!blocks.length){article.append(node('p','','Попробуй другую формулировку.'));return}
+  if(!searching&&chosen==='Цены по городам'){locationPrices(article,r,false);return}
   if(!searching&&chosen==='Прайсы'&&priceView(article,blocks))return;
   if(!searching&&chosen==='Чтение'&&shelf(article,blocks,r))return;
   const actions=wrap('tools');
