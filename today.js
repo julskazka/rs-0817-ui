@@ -36,14 +36,14 @@
    if(p==='week'){first.setDate(today.getDate()-(today.getDay()+6)%7);last.setTime(first.getTime());last.setDate(first.getDate()+6)}
    if(p==='month'){first.setDate(1);last.setMonth(today.getMonth()+1,0)}
    const group=tasks.filter(x=>p==='all'||(x.due&&x.due>=iso(first)&&x.due<=iso(last)));
-   const todo=group.filter(x=>!x.done).sort((a,b)=>Number(b.status==='В работе')-Number(a.status==='В работе')||(a.due||'9999').localeCompare(b.due||'9999'));
+   const todo=group.filter(x=>!x.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||Number(b.status==='В работе')-Number(a.status==='В работе'));
    const done=group.length-todo.length,percent=group.length?Math.round(done*100/group.length):null;
    find('#focusTitle').textContent=group.length?'Готово '+done+' из '+group.length:p==='all'?'Задач в планировщике пока нет':'На этот период задач со сроком нет';
    find('#progress').parentElement.hidden=!group.length;
    find('#progress').value=percent||0;find('#percent').textContent=percent==null?'—':percent+'%';
    const list=find('#taskList');list.replaceChildren();
    for(const t of todo.slice(0,2)){
-    const a=link(t.title,t.href);if(t.r.type==='projects')a.append(node('small','home-project',name(t.r)));a.title=[name(t.r),t.status,t.due].filter(Boolean).join(' · ');list.append(a)
+    const a=link(t.title,t.href);if(t.r.type==='projects')a.append(node('small','home-project',name(t.r)+' · '+(t.due?dateLabel(t.due):'без срока')));a.title=[name(t.r),t.status,t.due].filter(Boolean).join(' · ');list.append(a)
    }
    if(!group.length&&p==='all'){list.append(link('Добавить задачу →',url('tasks')+'&new=1','home-entry home-all'));if(unknown.length)list.append(link('Проекты без статуса · '+unknown.length,url('projects',null,'unset'),'home-entry home-all'))}
    else list.append(link(pending.length?'Все открытые задачи · '+pending.length:'Открыть планировщик',url('tasks'),'home-entry home-all'))
@@ -60,11 +60,11 @@
    list.append(...updated.map(item));if(!updated.length)list.append(node('p','','Обновлений пока нет.'));body.append(list)
   };
   let saved=[];try{saved=JSON.parse(localStorage.getItem('skazka-nav-v7'))?.recent||[]}catch{}
-  const recentProjects=Array.from(new Set([...(Array.isArray(saved)?saved:[]),...sorted.filter(r=>r.type==='projects').map(r=>r.id)])).map(id=>live.find(r=>r.id===id)).filter(Boolean);
+  const recentProjects=Array.from(new Set([...(Array.isArray(saved)?saved:[]),...sorted.filter(r=>r.type==='projects').map(r=>r.id)])).map(id=>live.find(r=>r.id===id)).filter(r=>r&&!/заверш|готово|закрыт|отмен/i.test(r.status||''));
   const holder=find('#continueList');holder.replaceChildren();
   for(const r of recentProjects.slice(0,3)){
    const a=link('',url(r.type,r),'continue-item');
-   a.append(node('strong','',name(r)),node('span','',r.space?.deskNotes?.stage||index.desk?.books?.[r.id]?.work?.stage||labels[r.type]||'Открыть'));holder.append(a)
+   a.append(node('strong','',name(r)),node('span','',r.space?.deskNotes?.stage||live.find(x=>x.id==='sk-design')?.desks?.[r.id]?.next||index.desk?.books?.[r.id]?.work?.stage||labels[r.type]||'Открыть'));holder.append(a)
   }
   if(!projects.length)holder.append(link('Создать проект',url('projects')+'&new=1'));
   const pulse=find('#pulseList');pulse.replaceChildren();
