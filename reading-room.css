@@ -803,3 +803,16 @@ html.drawer-open body.preview-page #sidebar .brand{min-height:48px}
 .rd-page .rd-files24 .rd-pick:first-child .rd-tools .rd-meta{color:#fffbea}
 .rd-page .rd-files24 .rd-tools .rd-btn[hidden]{display:none}
 .rd-page .rd-files24 .rd-pick .rd-go24{text-shadow:none}
+
+.rd-page .rd-joint25{min-width:0;overflow-wrap:anywhere}
+.rd-page .rd-joint25 .rd-covers{margin-bottom:22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}
+.rd-page .rd-joint25 .rd-covers .rd-btn.bk-cover[data-art]::before{background:linear-gradient(100deg,#102e2efa,#163536ed 65%,#152f3199),var(--rd-art) right center/cover}
+.rd-page .rd-joint25 .rd-scroll{overflow:auto;max-width:100%;margin:16px 0}
+.rd-page .rd-joint25 table{width:100%;line-height:1.55}
+.rd-page .rd-joint25 :is(td,th){padding:12px;vertical-align:top;min-width:94px}
+.rd-page .rd-joint25 tr:nth-child(odd){background:color-mix(in srgb,var(--pv-soft) 50%,transparent)}
+.rd-page .rd-joint25 td:first-child{font-weight:600}
+.rd-page .rd-joint25 .rd-tools{margin:14px 0}
+.rd-page .rd-joint25 .rd-copy13{max-width:84ch;line-height:1.65}
+.rd-page .rd-joint25 .rd-copy13 p{white-space:pre-line}
+.rd-page .rd-joint25 .rd-check23{margin-bottom:15px}
