@@ -30,7 +30,7 @@ const dated=s=>s?.split('-').reverse().join('.');
 const boxTitle=t=>node('h2','',t);
 const desc=t=>node('p','',t);
 const statusOf=r=>r.status&&r.status!=='Не задан'?r.status:'';
-const ico=(b,i=0)=>{const a=node('span',i%3===1?'sidebar-landscape':i%3===2?'bamboo':'hero-art');a.setAttribute('aria-hidden','true');b.append(a)};
+const ico=(b,i=0)=>{b.dataset.art=String(i%9)};
 function tile(title,caption,action,kind='topic',label=''){
  const b=btn('',action);b.classList.add('bk-'+kind);
  if(label)b.append(small(label));
@@ -46,7 +46,11 @@ function directory(c){
   const b=btn(t,()=>go('projects',null,null,k));b.setAttribute('aria-pressed',String(!c&&k===mode));tabs.append(b)
  }
  if(c)tabs.replaceChildren(btn('← Все заказчики',()=>go('projects')),small(c.title));
+ const common=wrap('shared'),files=current('sk-files'),linked=(files?.blocks||[]).filter(b=>c&&b.sharedClients?.includes(c.id));
  const run=q=>{
+  common.replaceChildren();common.hidden=true;
+  const docs=linked.filter(b=>!q||matches([b.title,b.notes,b.sections?.flat().join(' ')].join(' '),q));
+  if(docs.length){const area=wrap('topiclist');for(const b of docs)area.append(resultCard(files,b));common.append(boxTitle('Общие материалы'),area);common.hidden=false}
   grid.replaceChildren();let count=0,index=0;
   const owners=c?[c]:[...clients.filter(o=>!o.archived),null];
   const eligible=mode==='history'?records.filter(r=>r.archived&&r.type==='projects'):list().filter(r=>mode==='solo'?!r.client:mode==='unset'?!statusOf(r):mode==='active'?r.status==='В работе':mode==='pending'?r.space?.questions?.some(x=>!x.archived&&x.status==='Открыт'):true);
@@ -54,20 +58,22 @@ function directory(c){
    const found=eligible.filter(r=>owner?r.client===owner.id:!r.client||!clients.some(x=>x.id===r.client&&!x.archived)).filter(r=>!q||matches([owner?.title,owner?.notes,r.title,r.notes,metaFor(r).goal,...(r.blocks||[]).flatMap(x=>[x.title,x.notes,x.group,x.sections?.flat().join(' '),x.pages?.map(p=>p.text).join(' ')])].join(' '),q));
    count+=found.length;
    if(owner&&!flat){
-    if(!found.length)continue;
-    const card=tile(owner.title,found.slice(0,3).map(x=>x.title).join('  ·  ')+(found.length>3?'  +'+(found.length-3):''),()=>go('projects',owner.id),'cover',named(found.length));ico(card,index++);grid.append(card);continue
+    const also=files?.blocks?.some(b=>b.sharedClients?.includes(owner.id)&&matches([b.title,b.notes,b.sections?.flat().join(' ')].join(' '),q));
+    if(!found.length&&(!also||!q))continue;
+    const card=tile(owner.title,!found.length?'Общие материалы заказчика':found.slice(0,3).map(x=>x.title).join('  ·  ')+(found.length>3?'  +'+(found.length-3):''),()=>go('projects',owner.id),'cover',named(found.length));ico(card,index++);grid.append(card);continue
    }
+   if(!owner&&!flat&&found.length){const title=boxTitle('Самостоятельные проекты');title.classList.add('bk-section');grid.append(title)}
    for(const r of found){
     const d=metaFor(r),caption=d.goal||r.notes||r.blocks?.[0]?.title;
     const card=tile(r.title,caption,()=>entry(r),'cover',[owner?.title||'Самостоятельный проект',statusOf(r)].filter(Boolean).join('  ·  '));
-    ico(card,index++);if(d.next)card.append(node('span','bk-link',d.next+' →'));grid.append(card)
+    ico(card,index++);grid.append(card)
    }
   }
   total.textContent=named(count);
-  if(!count)grid.append(desc(q?'Совпадений нет. Попробуйте имя или слова из документа.':'Здесь пока нет проектов.'),btn(q?'Очистить поиск':'Все проекты',()=>{if(q){input.value=state.query='';run('')}else go('projects')}))
+  if(!grid.children.length&&!docs.length)grid.append(desc(q?'Совпадений нет. Попробуйте имя или слова из документа.':'Здесь пока нет проектов.'),btn(q?'Очистить поиск':'Все проекты',()=>{if(q){input.value=state.query='';run('')}else go('projects')}))
  };
  const input=query('Проект, заказчик или тема',run);
- el.append(wrap('tools',tabs,input,total),grid);root.append(el);run(state.query||'')
+ el.append(wrap('tools',tabs,input,total),grid,common);root.append(el);run(state.query||'')
 }
 function tabsFor(r,k){
  const t=wrap('switch');t.classList.add('bk-tabs');
@@ -97,12 +103,13 @@ function resultCard(r,b,label){
 }
 function stages(host,r){
  const info=metaFor(r),a=r.space?.tasks?.filter(x=>!x.archived&&!/отмен/i.test(x.status))||[],waiting=r.space?.questions?.filter(x=>!x.archived&&x.status==='Открыт')||[];
+ if(!a.length&&!waiting.length&&!r.desk?.waitText)return;
  const area=wrap('stages');
  const col=(title,items,fallback,goTo)=>{
   const b=wrap('stage');b.append(node('h3','',title));
   for(const item of items.slice(0,4))b.append(tile(item.title,[r.space?.team?.find(x=>x.id===item.owner)?.title||item.owner?.name||item.responsible||'',item.due?dated(item.due):'',item.status].filter(Boolean).join(' · '),goTo,'line'));
   if(items.length>4)b.append(btn('Ещё '+(items.length-4),goTo));
-  if(!items.length&&fallback)b.append(fallback);
+  if(!items.length&&!fallback)return;if(!items.length&&fallback)b.append(fallback);
   area.append(b)
  };
  const task=()=>entry(r,'tasks'),ask=()=>entry(r,'questions');
@@ -110,9 +117,10 @@ function stages(host,r){
  const result=targetBlock(r,r.id+'-x-'+r.desk?.done)||ready.find(b=>!b.badge&&!b.draft&&b.group!=='Обзор')||r.blocks?.[0];
  const chosen=r.desk?.waitText;
  const opened=a.filter(x=>['В работе','На проверке'].includes(x.status));
- col('Готово',a.filter(x=>x.status==='Готово'),result?tile(result.title,'Есть в материалах',()=>gotoBlock(r,result),'line'):small('Нет отмеченных результатов'),task);
- col('Сейчас в работе',opened,(ready[1]?tile('Задача не назначена',ready[1].title,()=>gotoBlock(r,ready[1]),'line'):small('Нет задач со статусом «В работе»')),task);
- col('Жду',waiting,chosen?tile(chosen,'Показать вопросы',()=>gotoBlock(r,targetBlock(r,r.id+'-x-'+r.desk.wait)),'line'):small('Открытых ожиданий нет'),ask);
+ col('Готово',a.filter(x=>x.status==='Готово'),null,task);
+ col('Сейчас в работе',opened,null,task);
+ const waitItem=targetBlock(r,r.id+'-x-'+r.desk?.wait);
+ col('Жду',waiting,chosen&&waitItem?tile(chosen,'Открыть вопросы',()=>gotoBlock(r,waitItem),'line'):null,ask);
  host.append(area);
  const later=a.filter(x=>!opened.includes(x)&&x.status!=='Готово');
  if(later.length)host.append(fold('Дальше · '+later.length,x=>later.forEach(v=>x.append(tile(v.title,v.status,task,'line')))))
@@ -174,16 +182,26 @@ function workspaceView(r,key){
  if(info.asOf)status.append(small('Последний чат · '+dated(info.asOf)));
  if(info.count)status.append(btn(word(info.count,'чат','чата','чатов'),()=>entry(r,'dialogs')));
  el.append(status);
- const active=r.space?.tasks?.find(t=>!t.archived&&t.status==='В работе')||r.space?.tasks?.find(t=>!t.archived&&t.status==='Не начали');if(next||active){
-  const primary=tile(active?.title||info.next||next.title,active?(active.due?'Срок · '+dated(active.due):active.status+' · без срока'):(r.desk?.boardTitle||next.caption||next.title),()=>active?entry(r,'tasks'):r.desk?.primary?openGroup(r,next.group):gotoBlock(r,next),'next','Следующий шаг');ico(primary);el.append(primary)
+ const active=r.space?.tasks?.find(t=>!t.archived&&t.status==='В работе')||r.space?.tasks?.find(t=>!t.archived&&t.status==='Не начали');
+ const feature=r.defaultFeature,caseFile=current('sk-cases'),example=caseFile?.blocks.find(b=>b.target===r.id);
+ const main=feature&&targetBlock(r,feature.first)||next;
+ if(main){
+  const first=tile(main.title,feature?feature.context||main.caption||main.group:main.caption||main.badge||r.desk?.boardTitle||(main.group==='Обзор'?r.notes:main.group),()=>gotoBlock(r,main),'next',feature?.labels[0]||'Открыть материал');
+  ico(first,Math.max(0,list().indexOf(r)));el.append(first)
  }
+ if(feature?.stats){const stats=wrap('stats');for(const [label,value] of feature.stats)stats.append(wrap('number',node('strong','',String(value)),small(label)));el.append(stats)}
+ const links=wrap('tools');
+ for(const [i,k] of ['second','third'].entries()){const b=feature&&targetBlock(r,feature[k]);if(b)links.append(btn(feature.labels[i+1]||b.title,()=>gotoBlock(r,b)))}
+ if(example)links.append(btn('Результаты в кейсах',()=>gotoBlock(caseFile,example)));
+ if(active)links.append(btn(active.title,()=>entry(r,'tasks')));
+ if(links.children.length)el.append(links);
  stages(el,r);
  el.append(article);
  if(r.id==='sk-is-3')playCost(article,r);
  const calc=r.blocks.find(b=>b.calculation?.kind==='pilot');if(calc)article.append(fold(calc.title,h=>content(h,calc,r)));
  if(r.id==='sk-jg-1'&&current('sk-me')){
    const me=current('sk-me');article.append(boxTitle('Мои прайсы'));
-   priceView(article,me.blocks.filter(v=>v.group==='Прайсы'));article.append(wrap('tools',btn('Услуги и опыт',()=>entry(me)),btn('Как собрать',()=>entry(current('sk-vibe')||r,'library'))))
+   priceView(article,me.blocks.filter(v=>v.group==='Прайсы'));article.append(wrap('tools',btn('Услуги и опыт',()=>entry(me)),btn('Как собрать',()=>entry(current('sk-vibe')||r))))
   }
  if(r.desk?.primary){
   article.append(boxTitle(r.blocks[0].title),desc(r.blocks[0].notes));
@@ -191,7 +209,7 @@ function workspaceView(r,key){
   article.append(boxTitle('Что предложить после видео'),small('Гипотезы · выберите тему для просмотра пути клиента'));
   const rail=wrap('topiclist');for(const b of ideas)rail.append(resultCard(r,b));article.append(rail);
  }
- const lead=rows.find(b=>b.map||b.swatches||b.id.endsWith('-x-rights')||b.id.endsWith('-x-protocol')||b.id.endsWith('-x-targets'))||(!r.desk&&next);
+ const lead=feature?null:rows.find(b=>b.map||b.swatches||b.id.endsWith('-x-rights')||b.id.endsWith('-x-protocol')||b.id.endsWith('-x-targets'))||(!r.desk&&next);
  if(lead&&r.id!=='sk-is-3'){
   article.append(boxTitle(lead.title));
   if(lead.map||lead.swatches||lead.gallery||lead.notes?.length<=1800&&!lead.sections&&!lead.file&&!lead.quiz)content(article,lead,r);
@@ -199,7 +217,7 @@ function workspaceView(r,key){
   else if(lead.quiz)quizView(article,lead);
   else article.append(fold('Читать материал',x=>content(x,lead,r),true))
  }
- const featured=rows.filter(b=>b!==lead&&(!r.desk||b!==next));
+ const featured=rows.filter(b=>b!==main&&b!==lead&&(!r.desk||b!==next));
  if(featured.length){article.append(boxTitle('Под рукой'));const grid=wrap('topiclist');for(const b of featured)grid.append(resultCard(r,b));article.append(grid)}
  if(r.routes?.length)article.append(tile(r.desk?.boardTitle||'Путь по этапам',r.routes.map(x=>x.title).join(' · '),()=>entry(r,'path'),'topic'));
  const areas=groups.filter(g=>!['Главное','Обзор'].includes(g));
@@ -212,7 +230,7 @@ function workspaceView(r,key){
 }
 
 const packs=new Map();
-const personalThread=i=>[4,18,23,24,36,38,55,70,80,89,91,92,142,152,153,154,168,178,187,193,286,307,311,315,316,318,351].includes(i);
+const personalThread=i=>[4,18,23,24,36,38,55,70,80,89,91,92,142,152,153,154,168,178,187,193,286,307,311,314,315,316,318,351].includes(i);
 function sourcesFor(host,r,personal=false){
  const map=current('sk-design')?.chapters;
  if(!map||Array.isArray(r.dialogIds)&&!r.dialogIds.length)return;
@@ -244,35 +262,103 @@ const privateGroup=g=>innerPersonal.includes(g);
 const partnerGroup=r=>r.blocks.find(b=>b.id.endsWith("-x-split"))?.group;
 function profileHome(r,key){
  document.body.classList.remove('project-open');
- const joint=partnerGroup(r),work=key!=='life',all=optionsOf(r),main=wrap('page'),area=wrap('paper'),two=wrap('duo');
+ const all=optionsOf(r),work=key!=='life',main=wrap('page'),two=wrap('duo'),out=wrap('shelves');
  head(r.title,work?r.notes:'Личные записи',[btn('Редактировать',()=>recordForm(r,r.type)),btn('Добавить запись',()=>blockForm(r))],[[labels[r.type],()=>go(r.type)]]);
- for(const [v,t,desc] of [['','Я в работе','Услуги, опыт и распаковка'],['life','Личное','Дневник, книги и семья']]){
-  const b=tile(t,desc,()=>entry(r,v),'portal');b.setAttribute('aria-pressed',String(key===v));ico(b,v?1:0);two.append(b)
+ for(const [v,t,caption] of [['','Я в работе','Опыт, услуги и портфолио'],['life','Личное','Чтение, семья и дневник']]){
+  const b=tile(t,caption,()=>entry(r,v),'portal',key===v?'Открыто':'Перейти');b.setAttribute('aria-pressed',String(key===v));ico(b,v?7:0);two.append(b)
  }
- main.append(two,area);root.append(main);
- if(work){
-  const first=r.blocks[0],team=r.blocks.filter(b=>b.group===joint);
-  area.append(boxTitle('Как я работаю'),desc(first.notes));
-  const tools=wrap('tools');area.append(tools);
-  for(const [t,g] of [['Мои прайсы','Прайсы'],['Резюме','Резюме и работа'],['Распаковка · 14 глав','Распаковка · 14 глав']])if(all.includes(g))tools.append(btn(t,()=>openGroup(r,g)));
-  if(current('sk-cases'))tools.append(btn('Кейсы',()=>entry(current('sk-cases'))));
-  if(team.length){
-   area.append(boxTitle(joint),desc(team[0].notes.split('\n\n')[0]));
-   const deals=wrap('topiclist');for(const b of team.slice(1))deals.append(resultCard(r,b,b.badge));area.append(deals,btn('Все выводы и исходные реплики',()=>openGroup(r,joint)))
+ const order=work?['Моё оформление','Портфолио','Прайсы','Резюме и работа','Распаковка · 14 глав','Знакомство','Компетенции','Воронки']:innerPersonal;
+ const groups=[...new Set([...order,...all])].filter(g=>all.includes(g)&&work!==privateGroup(g));
+ const buttons=wrap('tools');
+ const find=q=>{
+  out.replaceChildren();
+  if(q.trim()){
+   const results=r.blocks.filter(b=>groups.includes(b.group)&&matches([b.group,b.title,resolve(b).notes,resolve(b).sections?.flat().join(' ')].join(' '),q));
+   out.append(small('Найдено · '+results.length));
+   const list=wrap('topiclist');for(const b of results)list.append(resultCard(r,b,b.group));out.append(list);return
   }
-  area.append(boxTitle('Распаковка по главам'));
-  const chapters=r.blocks.filter(b=>b.group==='Распаковка · 14 глав');
-  if(chapters.length)accordion(area,r,chapters,false);
-  area.append(boxTitle('Профессиональные материалы'));
-  groupList(area,r,all.filter(g=>!privateGroup(g)&&g!==joint&&g!=='Распаковка · 14 глав'));
-  area.append(wrap('tools',btn('Прошлые диалоги',()=>entry(r,'dialogs')),btn('Документы',()=>entry(r,'zip')),btn('Все записи',()=>go(r.type,null,null,'classic'))));
- 
- }else{
-  area.append(boxTitle('Мои записи'));
-  groupList(area,r,innerPersonal);
-  if(r.privateDiary)area.append(tile('Личный дневник','Открыть записи по датам',()=>entry(r,'diary')));
-  area.append(wrap('tools',btn('Беседы о личном',()=>entry(r,'life-dialogs')),btn('Вложения',()=>entry(r,'life-zip'))));if(r.privateArchive)area.append(btn('Отдельные записи',()=>entry(r,'personal')))
+  const covers=wrap('covers');out.append(covers);
+  for(const [i,g] of groups.entries()){
+   const rows=r.blocks.filter(b=>b.group===g),lib=current(r.visualLibrary);
+   const line=g==='Моё оформление'&&lib?lib.title+' · иллюстрации, цвета и скиллы':g==='Прайсы'?'Услуги и цены · три версии':g==='Портфолио'?'Работы, экраны и результаты':g==='Чтение'?'Моя полка, заметки и оценки':rows.slice(0,2).map(b=>b.title).join(' · ');
+   const card=tile(g,line,()=>openGroup(r,g),'cover',work?'Работа':'Личное');ico(card,(work?2:4)+i);covers.append(card)
+  }
+  if(!work&&r.privateDiary){const d=tile('Личный дневник','Мои записи по датам',()=>entry(r,'diary'),'cover','Личное');ico(d,3);covers.append(d)}
+  if(work&&current('sk-cases')){const c=tile('Кейсы','Результаты и примеры из проектов',()=>entry(current('sk-cases')),'cover','Работа');ico(c,1);covers.append(c)}
+ };
+ const input=query(work?'Поиск по рабочим материалам':'Поиск в личных записях',find);
+ main.append(two,input,out,buttons);root.append(main);find(input.value);
+ buttons.append(btn('Переписки',()=>entry(r,work?'dialogs':'life-dialogs')),btn('Вложения',()=>entry(r,work?'zip':'life-zip')));
+ if(!work&&r.privateArchive)buttons.append(btn('Отдельные записи',()=>entry(r,'personal')));
+ if(work)buttons.append(btn('Все записи',()=>go(r.type,null,null,'classic')))
+}
+const appearanceGroup=g=>g==='Моё оформление'||g==='Фирменный стиль';
+const imageFile=f=>/^image\/(?:png|webp|gif|jpeg)$/.test(f.mime);
+async function privateBlob(file,progress){
+ if(!file.paths?.length||!file.paths.every(p=>/^materials\/sk-media\/f\d+(-\d+)?\.txt$/.test(p)))throw Error('path');
+ let done=0;
+ const pieces=await Promise.all(file.paths.map(async p=>{
+  const chunk=Uint8Array.from(atob(await sync.readText(p)),c=>c.charCodeAt(0));
+  progress?.(++done,file.paths.length);return chunk
+ }));
+ const blob=new Blob(pieces,{type:file.mime});
+ if(blob.size!==file.size)throw Error('size');
+ if(/^[a-f0-9]{64}$/.test(file.sha)&&globalThis.crypto?.subtle){
+  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()));
+  if(Array.from(bytes,v=>v.toString(16).padStart(2,'0')).join('')!==file.sha)throw Error('file')
  }
+ return blob
+}
+function originalPicture(host,art,items){
+ const bar=wrap('switch'),stage=wrap('exhibit'),caption=wrap('caption');
+ let version=0,url='';
+ const release=()=>{if(url)URL.revokeObjectURL(url);url=''};
+ const watcher=new MutationObserver(()=>{if(!stage.isConnected){release();version++;watcher.disconnect()}});
+ host.append(bar,stage,caption);watcher.observe(root,{childList:true,subtree:true});
+ async function show(b,i){
+  const id=++version;release();
+  Array.from(bar.children).forEach((v,n)=>v.setAttribute('aria-pressed',String(n===i)));
+  const status=small('Загружаю изображение…');status.setAttribute('role','status');stage.replaceChildren(status);
+  const file=b.file;caption.replaceChildren(node('strong','',b.title),desc(b.notes));
+  try{
+   const blob=await privateBlob(file,(n,m)=>status.textContent='Загрузка · '+n+' / '+m);
+   if(version!==id||!stage.isConnected)return;
+   url=URL.createObjectURL(blob);
+   const view=node('img');view.alt=b.title;view.src=url;
+   const original=node('a','rd-btn','Скачать оригинал · '+file.name.split('.').pop().toUpperCase());original.href=url;original.download=file.name;
+   const zoom=btn('Увеличить',()=>{zoom.textContent=stage.classList.toggle('large')?'Уменьшить':'Увеличить'});
+   stage.classList.remove('large');stage.replaceChildren(view);caption.append(wrap('tools',zoom,original))
+  }catch{
+   if(id===version)stage.replaceChildren(small('Изображение пока недоступно'),btn('Загрузить ещё раз',()=>show(b,i)))
+  }
+ }
+ items.forEach((b,i)=>bar.append(btn(b.title.split(' · ')[0],()=>show(b,i))));
+ if(items.length)show(items[0],0)
+}
+function visualRoom(host,art){
+ document.body.classList.remove('project-open');
+ const spec=art.visual,find=id=>targetBlock(art,id),bank=!!host.visualMethod,lead=bank?targetBlock(host,host.visualMethod):find(spec.guide);
+ const main=wrap('page'),paper=wrap('paper'),top=wrap('tools'),deck=wrap('studio'),side=wrap('caption'),view=wrap('viewer');
+ const title=bank?'Фирменный стиль':'Моё оформление';
+ head(art.title,title,[btn('← '+labels[host.type],()=>entry(host))],[[labels[host.type],()=>entry(host)],[title]]);
+ root.append(main);main.append(top,paper);paper.append(deck);deck.append(view,side);
+ const images=spec.media.map(find).filter(b=>b?.file&&imageFile(b.file));
+ if(images.length)originalPicture(view,art,images);
+ if(lead)side.append(small(bank?'Решение':'Визуальный стиль'),boxTitle(lead.title),desc(lead.notes));
+ if(!bank)for(const b of host.blocks.filter(b=>b.access==='owner'&&appearanceGroup(b.group)))side.append(fold(b.title,h=>content(h,b,host)));
+ const opposite=current(bank?'sk-me':'sk-solution');
+ if(opposite?.visualLibrary===art.id)side.append(btn(bank?'К моему оформлению':'Как применить стиль',()=>entry(opposite,'appearance')));
+ const sections=[];
+ function add(t){
+  const section=wrap('atelier');section.append(boxTitle(t));paper.append(section);sections.push([t,section]);return section
+ }
+ if(bank&&lead?.sections?.length)landing(add('Как применить'),lead,host);
+ const colors=find(spec.colors);
+ if(colors){const section=add('Палитры');section.append(desc(colors.notes),small('Нажмите на цвет, чтобы скопировать HEX'));swatchPicker(section,colors)}
+ const instructions=add('Скиллы и исходники');
+ for(const b of spec.instructions.map(find).filter(Boolean))instructions.append(fold(b.title,h=>content(h,b,art)));
+ for(const [t,section] of [['Иллюстрации',deck],...sections])top.append(btn(t,()=>section.scrollIntoView({block:'start'})));
+ paper.append(wrap('tools',...(!bank?[btn('Открыть переписки о стиле',()=>entry(art,'dialogs'))]:[]),btn('К началу',()=>main.scrollIntoView({block:'start'}))))
 }
 function accordion(host,r,blocks,first){
  const a=wrap('tools'),list=wrap('nested');
@@ -349,6 +435,7 @@ function oneBlock(r,b){
  if(i>0)nav.append(btn('← '+same[i-1].title,()=>gotoBlock(r,same[i-1])));
  if(i+1<same.length)nav.append(btn(same[i+1].title+' →',()=>gotoBlock(r,same[i+1])));
  paper.append(nav);
+ if(b.sharedClients)for(const id of b.sharedClients){const c=clients.find(x=>x.id===id);if(c)paper.append(btn('К заказчику · '+c.title,()=>go('projects',id)))}
  if(b.origin?.chat)paper.append(fold('Источник и переписка',async h=>{
   const a=(await catalog()).find(x=>x.id===b.origin.chat);if(!a)return;
   h.append(small(a.title+' · '+(b.origin.date?dated(b.origin.date):'запись встречи')));
@@ -356,7 +443,14 @@ function oneBlock(r,b){
  }))
 }
 function special(r){
- const k=state.chapter||'';
+ const k=state.chapter||'',self=r.collectionKind==='identity',art=self?r:current(r.visualLibrary),group=k.startsWith('rd-')?optionsOf(r)[Number(k.slice(3))]:'';
+ if(art?.visual&&(k==='appearance'||self&&(!k||k==='overview'||k==='library')||appearanceGroup(group))){
+  visualRoom(self?current('sk-me')||r:r,art);return true
+ }
+ if(k.startsWith('read-')&&Object.hasOwn(r.relocated||{},k.slice(5))){
+  const [target,id]=r.relocated[k.slice(5)],owner=current(target),b=owner&&targetBlock(owner,id);
+  if(b){oneBlock(owner,b);return true}
+ }
  if(k.startsWith('read-')){
   const b=targetBlock(r,k.slice(5));if(b){oneBlock(r,b);return true}
  }
@@ -391,22 +485,16 @@ function rich(host,txt){
   const p=node(/^#+ /.test(line)?'h3':'p','',line.replace(/^#+ /,'').replaceAll('**','').replaceAll('`',''));host.append(p)
  }
 }
-function media(host,file){
+function media(host,file,label){
  const status=node('small','rd-meta'),result=wrap('asset');
- const get=btn(file.mime==='application/pdf'?'Скачать PDF':file.mime==='image/webp'?'Показать изображение':'Скачать оригинал',async()=>{
+ const get=btn(label||(file.mime==='application/pdf'?'Скачать PDF':imageFile(file)?'Показать изображение':'Скачать оригинал'),async()=>{
   get.disabled=true;
   try{
-   const bytes=[];
-   for(let i=0;i<file.paths.length;i++){
-    status.textContent='Загрузка · '+(i+1)+' / '+file.paths.length;
-    const p=file.paths[i];if(!/^materials\/sk-media\/f\d+(-\d+)?\.txt$/.test(p))throw Error();
-    bytes.push(Uint8Array.from(atob(await sync.readText(p)),c=>c.charCodeAt(0)))
-   }
-   const blob=new Blob(bytes,{type:file.mime});if(blob.size!==file.size)throw Error();
+   const blob=await privateBlob(file,(n,m)=>status.textContent='Загрузка · '+n+' / '+m);
    if(!host.isConnected)return;
    const url=URL.createObjectURL(blob),link=node('a','rd-btn','Скачать оригинал');link.href=url;link.download=file.name;
-   result.append(link);if(file.mime!=='image/webp')link.click();get.hidden=true;status.textContent=file.name;
-   if(file.mime==='image/webp'){
+   result.append(link);if(!imageFile(file))link.click();get.hidden=true;status.textContent=file.name;
+   if(imageFile(file)){
     const view=node('img');view.title=file.name;view.alt=file.name;view.src=url;result.append(view)
    }
    const watch=new MutationObserver(()=>{if(!host.isConnected){URL.revokeObjectURL(url);watch.disconnect()}});watch.observe(root,{childList:true,subtree:true})
@@ -693,7 +781,7 @@ function assetText(host,b,owner){
  if(b.funnels)showFunnel(host,b);
  if(b.calculation?.kind==='pilot')pilotCalculator(host,b);
  if(b.swatches)swatchPicker(host,b);if(b.gallery?.length)gallery(host,b);if(b.editorial)host.append(small(b.editorial));
- if(b.file&&!b.pages){const tags=wrap('tools');tags.append(small((owner?.title||'')+'  ·  '+b.file.name.split('.').pop().toUpperCase()+'  ·  '+Math.ceil(b.file.size/1024)+' КБ'));media(tags,b.file);host.append(tags)}
+ if(b.file&&!b.pages){const tags=wrap('tools');tags.append(small((owner?.title||'')+'  ·  '+b.file.name.split('.').pop().toUpperCase()+'  ·  '+Math.ceil(b.file.size/1024)+' КБ'));media(tags,b.file,b.formats?.length?'Скачать · '+b.file.name:null);for(const f of b.formats||[])media(tags,f,'Скачать · '+f.name);host.append(tags)}
  if(b.quiz)quizView(host,b);
  if(b.jump){const row=wrap('switch');for(const [g,t,id] of b.jump)row.append(btn(t,()=>openGroup(current(id)||owner,g)));host.append(row)}
  if(b.pages){
@@ -703,6 +791,7 @@ function assetText(host,b,owner){
   select.onchange=renderPage;host.append(select,output);renderPage()
  }else longText(host,b.notes||'');
  if(b.file&&b.pages)media(host,b.file);
+ if(b.sourceDialogs?.length)host.append(fold('Связанные переписки',async dest=>{try{for(const c of (await catalog()).filter(c=>b.sourceDialogs.includes(c.i)))dest.append(conversation(c))}catch{dest.append(small('Не удалось загрузить переписки'))}}));
  if(b.source)host.append(small('Источник · '+b.source));
  if(b.link)host.append(link(b.linkLabel||(b.map?'Открыть карту отдельно ↗':'Открыть источник ↗'),b.link));
  if(b.map&&b.link==='https://julskazka.github.io/helium-map/'){
@@ -715,8 +804,8 @@ function content(host,raw,r){
  const b=resolve(raw);if(b.draft)host.append(small('Черновик · формулировки и цифры требуют проверки'));const owner=raw.ref?current(raw.ref[0]):r;assetText(host,b,owner);
  const actions=wrap('tools'),value=b.pages?.map(p=>p.text).join('\n\n')||[b.notes,...textParts(b,owner).map(([k,v])=>k+'\n'+v)].join('\n\n');
  const copy=btn('Копировать текст',async()=>{try{await navigator.clipboard.writeText(value);copy.textContent='Скопировано'}catch{const area=node('textarea');area.value=value;host.append(area);area.select()}});
- if(!b.file||b.pages||b.sections||b.contents)actions.append(copy);
- if(!raw.ref&&!b.pages&&!b.file&&!b.sections&&!b.contents&&!b.swatches&&!b.gallery)actions.append(btn('Изменить',()=>blockForm(r,b)));
+ if(!b.file||b.pages||b.sections||b.contents||b.skill||b.file.mime==='text/markdown')actions.append(copy);
+ if(!raw.ref&&!b.pages&&!b.file&&!b.sections&&!b.contents&&!b.swatches&&!b.gallery&&!b.sharedClients)actions.append(btn('Изменить',()=>blockForm(r,b)));
  if(!b.file&&(b.skill||/правила/i.test(b.group)||value.length>1400)){
   actions.append(btn(b.skill?'Скачать скилл .md':'Скачать .md',()=>{
    const url=URL.createObjectURL(new Blob([value],{type:'text/markdown;charset=utf-8'})),a=node('a');a.href=url;
@@ -728,6 +817,8 @@ function content(host,raw,r){
 }
 
 function openGroup(r,g){
+ if(appearanceGroup(g)&&current(r.visualLibrary)?.visual)return entry(r,'appearance');
+ if(r.collectionKind==='identity')return entry(current('sk-me')||r,'appearance');
  const groups=[...new Set(r.blocks.map(x=>x.group||'Заметки'))],i=groups.indexOf(g);
  entry(r,i>=0?'rd-'+i:'')
 }
@@ -996,10 +1087,17 @@ function room(r){
    else if(project&&r.blocks.length===1)article.append(node('h2','',first.title),node('p','',first.notes));
    else if(['sk-files','sk-solution','sk-design','sk-study'].includes(r.id)){article.append(node('h2','',first.title),node('p','',first.notes))}
    else {article.append(small(profile?'ПРОФИЛЬ':'ГЛАВНОЕ'),node('h2','',first.title));content(article,first,r)}
-   if(r.id==='sk-solution'){article.append(boxTitle('По задаче'));for(const b of r.blocks.filter(x=>x.solution))article.append(fold(b.title,h=>content(h,b,r)));} 
+   if(r.id==='sk-solution'){
+    const art=current(r.visualLibrary),kit=records.find(t=>t.collectionKind==='toolkit'&&!t.archived);
+    const duo=wrap('duo');
+    if(art?.visual){const card=tile(art.title,'Правила, палитры и исходники',()=>entry(r,'appearance'),'cover','Фирменный стиль');ico(card,2);duo.append(card)}
+    if(kit){const card=tile(kit.title,kit.notes,()=>entry(kit),'cover','Инструменты');ico(card,4);duo.append(card)}
+    if(duo.children.length)article.append(duo);
+    article.append(boxTitle('По задаче'));for(const b of r.blocks.filter(x=>x.solution))article.append(fold(b.title,h=>content(h,b,r)));} 
    if(r.id==='sk-study'){for(const b of r.blocks.slice(1))article.append(fold(b.title,h=>content(h,b,r),true));return}
    if(project)deliverables(article,r);
-   if(r.type==='profile'&&r.id!=='sk-me'){const reading=r.blocks.filter(b=>b.group==='Чтение');if(reading.length&&shelf(article,reading,r)){materialIndex(article,r);return}}
+   if(r.type==='profile'&&r.id!=='sk-me'){for(const b of r.blocks.slice(1).filter(b=>b.link))content(article,b,r);const reading=r.blocks.filter(b=>b.group==='Чтение');if(reading.length&&shelf(article,reading,r)){materialIndex(article,r);return}}
+   if(r.id==='sk-files'){const kit=records.find(t=>t.collectionKind==='toolkit'&&!t.archived);if(kit){const card=tile(kit.title,kit.notes,()=>entry(kit),'cover','Инструменты');ico(card,3);article.append(card)}}
    if(r.id==='sk-design'){const log=wrap('nested');article.append(log);showChats(log,r);return}
    if(r.id==='sk-cases'){
     const metrics=wrap('stats');for(const [name,value] of r.metrics||[])metrics.append(wrap('number',node('strong','',value),small(name)));article.prepend(metrics);
@@ -1012,9 +1110,9 @@ function room(r){
    const menu=wrap('overview');
    for(const g of menuGroups){
     const rows=r.blocks.filter(b=>b!==first&&(b.group||'Заметки')===g);
-    if(!rows.length)continue;
+    if(!rows.length||appearanceGroup(g)&&current(r.visualLibrary)?.visual)continue;
     const label=['Обзор','Главное'].includes(g)?'Подробности':g;
-    const b=btn(label,()=>route(gkey(g)));b.append(small(g==='Прайсы'?'Общий · Для экспертов · Для Ани':rows.slice(0,3).map(x=>x.title).join(' · ').slice(0,118)));menu.append(b)
+    const b=btn(label,()=>openGroup(r,g));b.append(small(g==='Прайсы'?'Общий · Для экспертов · Для Ани':rows.slice(0,3).map(x=>x.title).join(' · ').slice(0,118)));menu.append(b)
    }
    article.append(menu);if(r.id!=='sk-files')article.append(wrap('tools',btn('Переписки',()=>route('dialogs')),btn('Файлы из ZIP',()=>route('zip'))));else article.append(btn('Все вложения из ZIP',()=>route('zip')));
    if(r.privateDiary)article.append(btn('Здоровье · личный дневник',()=>route('diary')));
@@ -1024,6 +1122,13 @@ function room(r){
   }
   article.append(node('h2','',searching?'Найдено · '+blocks.length:chosen||'Материалы'));
   if(!blocks.length){article.append(node('p','','Попробуй другую формулировку.'));return}
+  if(!searching&&chosen==='Портфолио'&&r.id==='sk-me'){
+   const grid=wrap('covers');article.append(grid);
+   const picks=blocks.filter(b=>b.ref?.[0]==='sk-cases');
+   for(const [i,b] of picks.entries()){const item=resolve(b),caption=item.funnels?.length?item.funnels.map(([t,n,,v])=>t+' · '+(100*v/n).toFixed(1).replace('.',',')+'%').join('  '):item.notes?.split('\n')[0].slice(0,112);
+    const card=tile(item.title,caption,()=>gotoBlock(r,b),'cover','Кейс');ico(card,i);grid.append(card)}
+   for(const b of blocks.filter(b=>!picks.includes(b)))article.append(fold(b.title,h=>content(h,b,r)));return
+  }
   if(!searching&&chosen==='Цены по городам'){locationPrices(article,r,false);return}
   if(!searching&&chosen==='Прайсы'&&priceView(article,blocks))return;
   if(!searching&&chosen==='Чтение'&&shelf(article,blocks,r))return;
@@ -1050,7 +1155,7 @@ generic=function(){
 detail=function(r){
  if(!enabled(r)&&!(r.type==='projects'&&!r.archived&&current('sk-design')))return oldDetail(r);
  if(!Array.isArray(r.blocks))return oldDetail(r);
- if(!state.chapter||/^(rd-|read-)/.test(state.chapter)||['books-log','life','life-zip','life-dialogs','diary','dialogs','zip','personal','library','path','overview'].includes(state.chapter))return room(r);
+ if(!state.chapter||/^(rd-|read-)/.test(state.chapter)||['appearance','books-log','life','life-zip','life-dialogs','diary','dialogs','zip','personal','library','path','overview'].includes(state.chapter))return room(r);
  if(r.type==='projects')return toolsPage(r);
  oldDetail(r);root.prepend(btn('← Вернуться к материалам',()=>entry(r)))
 };
@@ -1092,13 +1197,18 @@ globalSearch=function(initial=''){
   const q=input.value.trim();if(!q)return;
   let count=0;
   for(const r of records.filter(enabled).sort((a,b)=>Number(norm(b.title).includes(norm(q)))-Number(norm(a.title).includes(norm(q))))){
+   if(count>=12)break;
    for(const b of r.blocks||[]){
     if(b.ref||b.access==='owner'||r.id==='sk-me'&&privateGroup(b.group)||r.id==='sk-mari'||!matches([r.title,b.group,b.title,b.notes,b.sections?.flat().join(' '),b.pages?.map(x=>x.text).join(' ')].join(' '),q))continue;
     const hit=btn(r.title+' · '+b.title,()=>{
      close();if(b.group==='Прайсы')openGroup(r,b.group);else gotoBlock(r,b)
     });hit.classList.add('rd-hit');hit.append(small([b.group,b.badge,b.caption].filter(Boolean).join(' · ')));dest.prepend(hit);
-    if(++count>=12)return
+    if(++count>=12)break
    }
+  }
+  const me=current('sk-me'),art=current(me?.visualLibrary),bank=current('sk-solution');
+  if(art&&matches(art.title+' Моё оформление Фирменный стиль',q)){
+   for(const r of [bank,me])if(r){const hit=btn(labels[r.type]+' · '+art.title,()=>{close();entry(r,'appearance')});hit.classList.add('rd-hit');dest.prepend(hit)}
   }
  };
  input.addEventListener('input',find);find()

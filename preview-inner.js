@@ -42,7 +42,20 @@ function recordFilter(rows,type,draw){const e=node('select','pv-record-status');
 function recordListRow(r,refresh){const e=node('div','pv-record-row');e.append(item(r),recordStatus(r,refresh),button('Изменить',()=>recordForm(r,r.type)));return e}
 
 function recordForm(r,type=state.section,client=state.client){const isProject=type==='projects';let fields=[field('title','Название',r?.title,false,true),field('notes','Описание, заметки, ссылки',r?.notes,true)];if(type==='tasks')fields.push({name:'status',label:'Статус',value:r?.status??'Не начали',options:recordStates(r||{type}).map(x=>[x,x])},field('due','Срок (ГГГГ-ММ-ДД)',r?.due));if(isProject)fields.push({name:'client',label:'Заказчик',value:r?.client??client??'',options:[['','Без заказчика'],...clients.map(c=>[c.id,c.title])]},{name:'status',label:'Статус',value:r?.status??'В работе',options:recordStates(r||{type}).map(x=>[x,x])});if(!isProject&&type!=='tasks')fields.push({name:'status',label:'Статус',value:r?.status||'Не задан',options:recordStates(r||{type}).map(x=>[x,x])});editForm(r?'Редактировать':isProject?'Новый проект':'Новая запись',fields,v=>{if(r)Object.assign(r,v);else records.push({id:uid(),type,...v,archived:false,blocks:[]})})}
-function blockForm(r,b){editForm(b?'Редактировать раздел':'Добавить раздел',[field('title','Название раздела',b?.title,false,true),field('notes','Содержание, заметки, ссылки',b?.notes,true)],v=>{if(b)Object.assign(b,v);else r.blocks.push({id:uid(),...v})})}
+function blockForm(r,b){
+ const fields=[field('title','Название материала',b?.title,false,true)];
+ const groups=[...new Set((r.blocks||[]).map(x=>x.group).filter(Boolean))];
+ if(groups.length&&!r.collectionKind&&!b?.access){
+  const picked=state.chapter?.startsWith('rd-')?[...new Set(r.blocks.map(x=>x.group||'Заметки'))][Number(state.chapter.slice(3))]:null;
+  const personal=g=>['Чтение','Мой мир','Семья','Личное'].includes(g);
+  const inLife=personal(b?.group||picked)||!b&&state.chapter==='life';
+  const safe=groups.filter(g=>g===b?.group||(!inLife||personal(g))&&!['Навыки','Прайсы','Фирменный стиль','Моё оформление','Портфолио','Чтение'].includes(g));
+  const defaultGroup=b?.group||(safe.includes(picked)?picked:inLife&&safe.includes('Личное')?'Личное':'Заметки');
+  fields.push({name:'group',label:'Папка',value:defaultGroup,options:[...new Set([...(inLife?[]:['Заметки']),...safe,defaultGroup])].map(g=>[g,g])})
+ }
+ fields.push(field('notes','Содержание, заметки, ссылки',b?.notes,true));
+ editForm(b?'Редактировать материал':'Добавить материал',fields,v=>{if(b)Object.assign(b,v);else r.blocks.push({id:uid(),...v})})
+}
 let guideBook={};
 
 let desk={};
@@ -215,7 +228,7 @@ function restorePlace(){
  const q=new URLSearchParams(location.search),r=records.find(x=>x.id===q.get('record')),section=q.get('section');
  place=window.history.state?.place||0;
  const memo=navMemory.get(place);if(memo)window.restoreReading?.();
- state={section:sections.some(x=>x[0]===section)&&!['home','grimoire'].includes(section)?section:'projects',record:r?.id||null,client:r?.client||q.get('client')||null,chapter:q.get('chapter')||'',query:memo?.query||''};
+ state={section:r?.resourceOnly?r.type:sections.some(x=>x[0]===section)&&!['home','grimoire'].includes(section)?section:'projects',record:r?.id||null,client:r?.client||q.get('client')||null,chapter:q.get('chapter')||'',query:memo?.query||''};
  close();drawer(false);render();updateAddress(true);
  if(memo?.filter){const e=root.querySelector('.sk-tools .pv-record-status');if(e){e.value=memo.filter;e.onchange()}}
  if(memo)root.querySelectorAll('details').forEach((el,i)=>el.open=memo.open.includes(i));
@@ -225,6 +238,7 @@ window.history.scrollRestoration='manual';
 window.addEventListener('popstate',()=>{if(dataState==='ready')restorePlace()});
 function go(section='projects',client=null,record=null,chapter=''){
  if(section==='grimoire'){location.href='./grimoire.html';return}if(section==='home'){location.href='./index.html';return}
+ if(section===state.section&&client===(state.client||null)&&record===(state.record||null)&&chapter===(state.chapter||'')&&!state.query&&dataState==='ready'){drawer(false);return}
  savePlace();state={section,client,record,chapter,query:''};updateAddress();drawer(false);render();window.scrollTo({top:0,behavior:'instant'})
 }
 const backButton=button('Назад',()=>window.history.back());backButton.className='sk-back';backButton.hidden=true;
