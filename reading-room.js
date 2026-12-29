@@ -914,17 +914,53 @@ function expertise11(r,g){
  }else{return flow12(area,r,entries,fromCase)}
  area.append(fold('Редактировать мои записи',h=>entries.forEach(b=>h.append(btn(b.title,()=>blockForm(r,b))))))
 }
+function prose15(host,notes){
+ let list;
+ const lines=cleanLine(notes).split('\n');
+ for(let j=0;j<lines.length;j++){
+  const str=lines[j];
+  if(str.trim().startsWith('|')){
+   let end=j+1;while(end<lines.length&&lines[end].trim().startsWith('|'))end++;
+   rich(host,lines.slice(j,end).join('\n'));list=null;j=end-1;continue
+  }
+  const line=str.trim();if(!line)continue;
+  const bullet=/^[-*] /.test(line),quote=/^> /.test(line),heading=/^#+ /.test(line);
+  if(!bullet)list=null;
+  if(bullet&&!list){list=node('ul');host.append(list)}
+  const el=node(bullet?'li':quote?'blockquote':heading?'h3':'p');
+  line.replace(/^(?:[-*>]|#+) /,'').split('**').forEach((part,i)=>{if(part)el.append(node(i%2?'strong':'span','',part))});
+  (list||host).append(el)
+ }
+}
 function complete11(page,r,chapters){
- const body=wrap('chapters11'),tools=wrap('tools'),select=picker('Перейти к главе',[['','Оглавление · все главы'],...chapters.map((b,i)=>[String(i),b.title])],'',v=>{
-  if(v==='')return;
-  const item=body.children[+v];item.open=true;item.scrollIntoView?.({block:'start'})
+ const body=wrap('chapters11'),tools=wrap('tools');
+ body.classList.add('rd-book15');
+ const title=b=>b.title.replace(/^\d+\.\s*/,'');
+ function jump(i){
+  const d=body.children[i];d.open=true;d.ontoggle?.();
+  d.children[0].focus?.({preventScroll:true});d.scrollIntoView?.({block:'start'})
+ }
+ const index=fold('Оглавление',host=>{
+  const grid=wrap('index15');host.append(grid);
+  chapters.forEach((b,i)=>grid.append(btn(b.title,()=>{index.open=false;jump(i)})))
  });
+ index.classList.add('rd-indexfold15');
  const doc=chapters.map(x=>x.title+'\n\n'+asPlain(x.notes)).join('\n\n\n');
- tools.append(btn('Читать подряд',()=>{for(const d of body.children)d.open=true}),btn('Свернуть главы',()=>{for(const d of body.children)d.open=false;select.value=''}),btn('Скачать все главы · TXT',()=>saveText(doc,'Моя распаковка')));
- page.append(select,tools,small('Рабочая версия. Цифры и планы стоит сверить перед отправкой.'),body);
- for(const [i,b]of chapters.entries())body.append(fold(b.title,h=>{
-  text11(h,r,b.title,b.notes);h.append(btn('Изменить исходник',()=>blockForm(r,b)))
- },i===0));
+ tools.append(btn('Читать подряд',()=>{for(const d of body.children)d.open=true}),btn('Свернуть главы',()=>{for(const d of body.children)d.open=false;index.open=false}),btn('Скачать все главы · TXT',()=>saveText(doc,'Моя распаковка')));
+ page.append(index,tools,small('Рабочая версия. Цифры и планы стоит сверить перед отправкой.'),body);
+ for(const [i,b]of chapters.entries()){
+  const d=fold(title(b),h=>{
+   const prose=wrap('pack-body');h.append(prose);prose15(prose,b.notes);
+   workPart(h,r,prose,b.notes,{title:b.title,edit:b});
+   const row=wrap('turn15');
+   if(i)row.append(btn('← Предыдущая',()=>jump(i-1)));
+   row.append(btn('К оглавлению',()=>{index.open=true;index.children[0].focus?.({preventScroll:true});index.scrollIntoView?.({block:'start'})}));
+   if(i+1<chapters.length)row.append(btn('Следующая →',()=>jump(i+1)));
+   h.append(row)
+  },i===0);
+  d.children[0].replaceChildren(node('span','rd-number15',String(i+1).padStart(2,'0')),node('span','',title(b)));
+  ico(d,1+Math.floor(i/4));body.append(d)
+ }
  loadWork11(page,(h,v)=>{
   h.append(btn('Скачать оригинал · MD',()=>saveBlob(new Blob([v.source],{type:'text/markdown;charset=utf-8'}),'Распаковка.md')));
   h.append(fold('Идеи по позиционированию после распаковки',x=>text11(x,r,'Позиционирование',v.conclusion)))
@@ -996,7 +1032,7 @@ function packView(r,key,group,raw){
  const page=surface(r,'Распаковка','',[btn('Я в работе',()=>entry(r)),btn('Мой ответ',()=>openAnswer(r))]);
  page.classList.add('rd-my-pack');
  const bar=wrap('work-tabs');
- function menu(label,dest,on){const b=btn(label,()=>entry(r,dest));b.setAttribute('aria-pressed',String(on));bar.append(b)}
+ function menu(label,dest,on){const b=btn(label,()=>entry(r,dest));ico(b,[8,1,3][bar.children.length]);b.setAttribute('aria-pressed',String(on));bar.append(b)}
  if(chapters.length)menu('Полная распаковка · '+chapters.length,'profile-chapters',full);
  menu('Архитектор NotiBot','profile-architect',arch);
  menu('Тексты о себе','profile-texts',!collaboration&&!full&&!arch);
@@ -1018,7 +1054,7 @@ function packView(r,key,group,raw){
  }
  const item=rows[pos],chapter=wrap('pack-body');
  page.append(output);
- rich(chapter,item.notes);
+ if(full)prose15(chapter,item.notes);else rich(chapter,item.notes);
  workPart(output,r,chapter,item.notes,{title:item.title,edit:item});output.append(chapter);
  const steps=wrap('tools');
  if(pos)steps.append(btn('← Назад',()=>gotoBlock(r,rows[pos-1])));
