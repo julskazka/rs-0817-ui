@@ -1887,7 +1887,10 @@ const extName=f=>f?.name?.split('.').pop().toUpperCase()||'Текст';
 const bytesLabel=f=>f.size>1048576?(f.size/1048576).toFixed(1).replace('.',',')+' МБ':Math.ceil(f.size/1024)+' КБ';
 const taskGroup=g=>g==='Навыки'?'Скиллы':g;
 function desk(r,k,group){
- const bank=!!r.routesForTools,full=r.blocks.filter(b=>b.group!=='Главное'),all=full.filter(b=>!r.skillFamilies?.[b.id]),home=bank?'tasks':'pick';
+ const bank=!!r.routesForTools,source=r.blocks.filter(b=>b.group!=='Главное');
+ const order=[...new Set(source.filter(b=>!r.skillFamilies?.[b.id]).map(b=>b.group))];
+ const originalOnly=b=>r.id==='sk-files'&&['Картинки','Исходники'].includes(b.group)&&b.ref&&resolve(b).file&&['projects','profile'].includes(current(b.ref[0])?.type);
+ const full=source.filter(b=>!originalOnly(b)),all=full.filter(b=>!r.skillFamilies?.[b.id]),home=bank?'tasks':'pick';
  const goTo=key=>entry(r,key===home?'':'bank-'+key);
  const buttons=[btn('Добавить запись',()=>blockForm(r)),btn('Все вложения',()=>entry(r,'zip'))];
  const other=current(bank?'sk-files':'sk-solution');
@@ -1895,7 +1898,8 @@ function desk(r,k,group){
  const panel=surface(r,r.title,bank?'Выбери задачу или найди готовую инструкцию':'Поиск по проекту, названию и формату',buttons);
  const tabbar=wrap('life-tabs'),out=wrap('catalog'),controls=wrap('tools'),q=query(bank?'Что нужно сделать?':'Название, формат или проект',run);
  const groups=[...new Set(all.map(b=>b.group))];
- const tag=g=>'g'+groups.indexOf(g);
+ const tag=g=>'g'+order.indexOf(g);
+ if(!bank&&order.some(g=>!groups.includes(g)&&k==='bank-'+tag(g)))k='';
  const active=group&&groups.includes(group)?tag(group):k==='bank-skills'?tag('Навыки'):k.startsWith('bank-')?k.slice(5):home;
  const skillFiles=full.filter(b=>b.group==='Навыки'&&resolve(b).file).map(resolve);
  const skills=all.filter(b=>b.group==='Навыки'&&resolve(b).file).map(resolve);
