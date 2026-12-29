@@ -859,3 +859,14 @@ html.drawer-open body.preview-page #sidebar .brand{min-height:48px}
 .rd-page .rd-skills30 .rd-first30 p{max-width:75ch;line-height:1.6;margin:5px 0 12px}
 .rd-page .rd-skills30 .rd-tools{margin:12px 0}
 .rd-page .rd-skills30 .rd-btn{overflow-wrap:anywhere;white-space:normal;max-width:100%}
+
+.rd-page .rd-gpt31{display:grid;gap:15px;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr))}
+.rd-page .rd-skill31{display:flex;flex-direction:column;min-width:0;border:1px solid var(--pv-border);border-radius:14px;background:var(--pv-surface);overflow:hidden}
+.rd-page .rd-skill31 .rd-btn.rd-open31{display:flex;flex:1;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:10px;text-align:left;padding:20px;min-height:152px;white-space:normal;overflow-wrap:anywhere;text-decoration:none;color:#fffbed;background:linear-gradient(104deg,#102f2ffc 6%,#123431ed 56%,#102e2e85),var(--rd-art) right center/cover;border:0;border-radius:0;transform:none}
+.rd-page .rd-open31 strong{font:600 18px/1.24 Georgia,serif;color:inherit}
+.rd-page .rd-summary31{line-height:1.5;font-weight:400;color:inherit}
+.rd-page .rd-cta31{margin-top:auto;color:#ffdf9d;font-weight:600}
+.rd-page .rd-open31:is(:hover,:focus-visible) .rd-cta31{text-decoration:underline;text-underline-offset:4px}
+.rd-page .rd-open31:focus-visible{outline:2px solid #ffdf9d;outline-offset:-4px}
+.rd-page .rd-skill31>.rd-tools{margin:0;padding:10px;gap:6px;flex-wrap:wrap}
+.rd-page .rd-skill31 .rd-meta:empty{display:none}

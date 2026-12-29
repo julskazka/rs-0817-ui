@@ -169,13 +169,27 @@ const list8=r=>index8()?.counts?.[r.id]||0;
 const family8=(r,b)=>r.skillFamilies?.[b.id]||b.id;
 const variants8=(r,b)=>r.blocks.filter(y=>r.skillFamilies?.[y.id]===family8(r,b));
 
-function linkedSkills8(host,term=''){
- const all=current('sk-solution')?.skillLinks||[];
- const items=all.filter(v=>!v.main&&(!term||matches(v.title+' '+v.notes,term)));
- if(!items.length)return;
- const grid=wrap('remote-skills');
- host.append(node('h3','','Скиллы в ChatGPT · '+items.length),small('Ссылки из архива. Для открытия нужен доступ в ChatGPT.'),grid);
- for(const x of items)grid.append(wrap('leaf',link(x.title+' ↗',x.url),desc(x.notes)))
+function linkedSkills8(host,term='',heading=true){
+ const bank=current('sk-solution'),all=bank?.skillLinks||[];
+ const items=all.filter(v=>!term||matches(v.title+' '+v.notes,term));
+ if(!items.length)return 0;
+ const grid=wrap('gpt31');
+ if(heading)host.append(boxTitle('Мои скиллы в ChatGPT'));
+ host.append(grid);
+ for(const [i,x] of items.entries()){
+  const card=wrap('skill31'),a=link('',x.url);ico(card,[3,1,4,0,5,2][i%6]);
+  a.classList.add('rd-open31');
+  a.setAttribute('aria-label','Открыть в ChatGPT · '+x.title);
+  const title=node('strong','',x.title);
+  a.append(title,node('span','rd-summary31',x.notes.split('. ')[0].replace(/\.$/,'')+'.'),node('span','rd-cta31','Открыть в ChatGPT ↗'));
+  card.append(a);
+  const row=wrap('tools'),note=small('');
+  row.append(btn('Копировать название',()=>copyWork(x.title,note)));
+  const local=x.main&&targetBlock(bank,bank.id+'-'+x.main);
+  if(local)row.append(btn('Читать файл',()=>gotoBlock(bank,local)));
+  row.append(note);card.append(row);grid.append(card)
+ }
+ return items.length
 }
 function searchExtras8(host,r,s,global=false){
  if(!s.trim()||!index8())return;
@@ -549,7 +563,7 @@ function index23(host,groups,all,go,r){
  const buckets=(files?['Отправить заказчику','Мой стиль','Скиллы и разработка','Шаблоны и воронки']:['Отправить заказчику','Проекты и заказчики','Скиллы и разработка','Дизайн и шаблоны']).map(t=>wrap('shelf23',node('h3','',t)));
  for(const g of groups){
   const i=files?(/прайс|резюме|сертификат|портфолио/i.test(g)?0:g==='Фирменный стиль'?1:/навыки|сборк|zip/i.test(g)?2:3):/прайс|резюме|сертификат|портфолио|воронки/i.test(g)?0:/проект|общие материалы|аналитика|совместная/i.test(g)?1:/навыки|сборк|инструкции|zip|исходники|инструмент/i.test(g)?2:3;
-  const b=btn(files&&g==='Сборка и код'?nbTitle29:r?.catalogLabels?.[g]||taskGroup(g),()=>go(g));b.append(small(g==='Навыки'?'По задаче':String(all.filter(x=>x.group===g).length)));buckets[i].append(b)
+  const b=btn(files&&g==='Сборка и код'?nbTitle29:r?.catalogLabels?.[g]||taskGroup(g),()=>go(g));b.append(small(g==='Навыки'?'ChatGPT':String(all.filter(x=>x.group===g).length)));buckets[i].append(b)
  }
  for(const b of buckets)if(b.children.length>1)cols.append(b)
 }
@@ -2020,7 +2034,14 @@ function skills30(out,r,rows,skills,skillFiles,packages){
  const tips={26:'Усилить акценты на странице',30:'Подобрать декоративные элементы','asset-sk-brand-mascot':'Нарисовать персонажа',80017:'Перейти от идеи к HTML',80026:'Внести правки в готовый сайт',80020:'Добавить панель снизу экрана',80027:'Оформить списки с иконками',80033:'Добавить экран или функцию',80006:'Проверить проект перед сдачей',31:'Передать проект в GitHub',80018:'Выбрать способ публикации',24:'Выдать результат по ответам',23:'Оформить тёмную тему',80007:'Подключить бота в составе конструктора',80000:'Настроить приглашения друзей',80001:'Связать товары и оплату',80016:'Обработать ответы квиза',80002:'Ограничить расходы',80004:'Выбрать и подключить провайдера',80029:'Подключить Hydra AI',80030:'Защитить серверную интеграцию',80032:'Обновить серверную часть'};
  const ids=['22','23','24','25','26','28','30','31','asset-sk-brand-mascot'],bankIds=['12','13','14','15','16','18','20','21','mascot'];
  function find(v){const key=String(v),suffix=Number(v)>8000?'kit'+key:r.routesForTools?bankIds[ids.indexOf(key)]:key;return rows.find(x=>x.id===r.id+'-'+suffix)}
- const pane=wrap('skills30');out.append(pane);
+ const pane=wrap('skills30'),switcher=wrap('life-tabs');
+ const chat=btn('Мои скиллы в ChatGPT',showChat),local=btn('Файлы по задачам',home);
+ switcher.append(chat,local);out.append(switcher,pane);
+ function select(active){for(const b of [chat,local])b.setAttribute('aria-pressed',String(active===b))}
+ function showChat(){
+  select(chat);pane.replaceChildren();
+  if(!linkedSkills8(pane,'',false))pane.append(desc('В этой библиотеке нет ссылок на скиллы ChatGPT.'))
+ }
  const choices=groups.map(g=>g[4].map(find).filter(Boolean));
  function file(h,b){
   const f=resolve(b).file,row=wrap('tools',btn('Читать инструкцию',()=>gotoBlock(r,b)));
@@ -2047,17 +2068,16 @@ function skills30(out,r,rows,skills,skillFiles,packages){
   }
  }
  function home(){
-  const grid=wrap('covers');pane.replaceChildren(boxTitle('Что хочешь сделать?'),desc('Выбери задачу. Внутри — первая инструкция, список материалов и готовое сообщение для нового чата.'),grid);
+  select(local);const grid=wrap('covers');pane.replaceChildren(boxTitle('Что хочешь сделать?'),desc('Выбери задачу. Внутри — первая инструкция, список материалов и готовое сообщение для нового чата.'),grid);
   groups.forEach(([title,caption],i)=>{if(!choices[i].length)return;const card=tile(title,caption,()=>open(i),'cover');ico(card,[0,1,8,3,4,5][i]);grid.append(card)});
   const others=rows.filter(x=>!choices.flat().includes(x));
   if(others.length)pane.append(fold('Другие инструкции',h=>others.forEach(x=>file(h,x))));
-  pane.append(fold('Открыть скиллы в ChatGPT',h=>linkedSkills8(h)),fold('Скачать все скиллы · ZIP',h=>{
+  pane.append(fold('Скачать все скиллы · ZIP',h=>{
    h.append(desc('Для одной задачи достаточно выбранной инструкции. Здесь можно забрать всю библиотеку или открыть готовые комплекты с кодом.'),wrap('tools',bundle('Основные файлы · '+skills.length,skills,'skills.zip'),bundle('С версиями и модулями · '+skillFiles.length,skillFiles,'skills-versions.zip'),btn('Комплекты с кодом',packages)))
   }))
  }
- home()
+ showChat()
 }
-
 function desk(r,k,group){
  if(r.id==='sk-files'&&['bank-notibot','bank-referral','bank-handbook'].includes(k))return nbRoom29(r,k);
  const bank=!!r.routesForTools,source=r.blocks.filter(b=>b.group!=='Главное');
@@ -2124,9 +2144,11 @@ function desk(r,k,group){
    const versions23=hits23.filter(x=>r.skillFamilies?.[x.id]);
    if(versions23.length)out.append(fold('Совпадения в других версиях · '+versions23.length,h=>cards(h,versions23)));
    controls.append(small((inSkills?'Найдено скиллов · ':'Во всём разделе · ')+found.length),btn('Сбросить поиск и фильтры',()=>{q.value=state.query=format=origin=category='';for(const s of filters.children)s.value='';run()}));
-   if(!found.length)out.append(desc('По этим фильтрам материалов нет.'));
+   const fromGPT=term&&!format&&!origin&&(!category||category==='Навыки')?linkedSkills8(out,term):0;
+   if(!found.length&&!fromGPT)out.append(desc('По этим фильтрам материалов нет.'));
+   if(fromGPT&&inSkills){controls.children[0].textContent='В ChatGPT · '+fromGPT+'  /  Файлов · '+found.length;if(found.length)out.append(boxTitle('Файлы по задачам'))}
    if(!inSkills&&!bank&&term&&index8())out.append(fold('Искать также во всех вложениях',h=>searchExtras8(h,r,term,true)));
-   cards(out,found);if(term&&!format&&!origin){if(!category||category==='Навыки')linkedSkills8(out,term);if(!inSkills&&bank&&!category)searchExtras8(out,r,term)}return
+   cards(out,found);if(term&&!format&&!origin){if(!inSkills&&bank&&!category)searchExtras8(out,r,term)}return
   }
   if(active==='projects'&&!bank)return projectFiles23(out,r,all,cards);
   if(active==='tasks'&&bank){
@@ -2181,7 +2203,7 @@ function desk(r,k,group){
     if(art?.visual?.bundle)call(art.title,'Мой стиль · рисунки и правила',()=>entry(me,'appearance')).append(bundle('Весь стиль · ZIP',art.visual.bundle,'style.zip'));
     const joint=current('sk-combo');if(joint?.partnership)call(joint.partnership.groups[2],'Роли, расчёты и демо',()=>entry(joint,'partnership'),joint.partnership.files[0])
    }
-   if(skills.length)call('Скиллы','Выбрать инструкцию по задаче',()=>goTo(tag('Навыки')));
+   if(skills.length)call('Скиллы','Мои скиллы в ChatGPT и файлы по задачам',()=>goTo(tag('Навыки')));
    if(groups.includes('Прайсы'))call('Прайсы','Три предложения · полные и краткие',()=>goTo(tag('Прайсы')));
    call(nbTitle29,'Подключение, приглашения и справочник',()=>goTo('notibot')).append(nbDownload29(3,'Скачать весь комплект · ZIP'));
    home24.append(boxTitle('Все разделы'));index23(home24,groups,all,g=>goTo(tag(g)),r);return
@@ -3252,6 +3274,10 @@ globalSearch=function(initial=''){
   const me=current('sk-me'),art=current(me?.visualLibrary),bank=current('sk-solution');
   if(art&&matches(art.title+' Моё оформление Фирменный стиль',q)){
    for(const r of [bank,me])if(r){const hit=btn(labels[r.type]+' · '+art.title,()=>{close();entry(r,'appearance')});hit.classList.add('rd-hit');dest.prepend(hit)}
+  }
+  for(const x of bank?.skillLinks||[]){
+   if(!matches(x.title+' скилл ChatGPT',q))continue;
+   const hit=link('ChatGPT · '+x.title+' ↗',x.url);hit.classList.add('rd-hit');dest.prepend(hit)
   }
  };
  input.addEventListener('input',find);find()
