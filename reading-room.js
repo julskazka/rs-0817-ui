@@ -348,12 +348,70 @@ function familyShelf8(host,r,chosen,blocks){
   else if(main)add(main.title,h=>content(h,main,r),true);
   for(const b of blocks.filter(x=>!['sk-me-53','sk-me-57',main?.id,sheet?.id].includes(x.id)))add(b.title,h=>content(h,b,r));
  }else{
-  for(const [i,b]of blocks.entries())add(b.title,h=>{
-   content(h,b,r);
-   if(b.id==='sk-me-28')docs(h,1,[b.file,...(b.formats||[])]);
-   if(b.id==='sk-me-61')assets8(h,r,{where:v=>v.i===318});
-  },i===0);
-  if(notes[0]?.quotes?.length)add('Мои заметки о марафоне',h=>voiceList(h,notes[0].quotes,''))
+  const order=['sk-me-28','sk-me-broadcast','sk-me-audio327','sk-me-61'];
+  const rank=b=>order.includes(b.id)?order.indexOf(b.id):order.length;
+  const items=blocks.slice().sort((a,b)=>rank(a)-rank(b));
+  const tabs=wrap('world19'),out=wrap('reading19'),positions=new Map();
+  host.append(tabs,out);
+  function show(b){
+   const kind=rank(b),parts=b.sections||[],tools=wrap('tools');
+   Array.from(tabs.children).forEach((el,i)=>el.setAttribute('aria-pressed',String(items[i]===b)));
+   out.replaceChildren();
+   if(!parts.length||kind>1){
+    out.append(node('h3','',b.title));content(out,b,r);
+    if(kind===3)assets8(out,r,{where:v=>v.i===318});
+    return
+   }
+   if(b.link)tools.append(link(b.linkLabel||b.title,b.link));
+   const topic=(p,n)=>kind===0?p[0]:(n+1)+' · '+(p[1].split('\n')[2]?.trim()||p[0]);
+   const nav=wrap('jump19'),page=wrap('sheet19'),files=wrap('tools');
+   const select=picker(kind?'Выбрать тему':'Выбрать день',parts.map((p,i)=>[String(i),topic(p,i)]),'0',v=>read(+v));
+   const prev=btn('←',()=>read(+select.value-1)),next=btn('→',()=>read(+select.value+1));
+   prev.setAttribute('aria-label','Назад');next.setAttribute('aria-label','Дальше');
+   nav.append(prev,select,next);
+   out.append(tools);
+   if(b.transcriptFile)subtitleFile(out,r,b);
+   out.append(nav,page);
+   function read(n){
+    if(!parts[n])return;
+    positions.set(b.id,n);select.value=String(n);prev.disabled=!n;next.disabled=n===parts.length-1;
+    const [title,raw]=parts[n],body=wrap('pack-body');
+    let lines=raw.trim().split('\n').map(x=>x.trim());
+    if(!kind){
+     if(lines[0]==='ЗАДАНИЕ')lines.shift();
+     if(lines[0]==='День '+(n+1)+'.')lines.shift();
+     if(lines[0]===title.split(' · ')[1])lines.shift()
+    }else if(lines[0]===parts[0][1].split('\n')[0]&&lines[2])lines=lines.slice(3);
+    const rows=[];
+    for(const line of lines){
+     const last=rows.length-1;
+     if(rows[last]&&/^[а-яёa-z]/.test(line)&&!/[.!?:;]$/.test(rows[last]))rows[last]+=' '+line;
+     else rows.push(line)
+    }
+    page.replaceChildren(small((kind?'Тема ':'День ')+(n+1)+' из '+parts.length),node('h3','',topic(parts[n],n).split(' · ').slice(1).join(' · ')||title),body);
+    rich(body,rows.join('\n'));workPart(page,r,body,raw,{title});
+    if(n+1<parts.length)page.append(btn('Дальше · '+topic(parts[n+1],n+1),()=>{read(n+1);nav.scrollIntoView?.({block:'start'})}))
+   }
+   read(positions.get(b.id)||0);
+
+   if(!kind&&notes[0]?.quotes?.length)out.append(fold('Мои заметки о марафоне',h=>voiceList(h,notes[0].quotes,'')));
+   const formats=[b.file,...(b.formats||[])].filter(Boolean);
+   if(formats.length){
+    out.append(node('h3','','Файлы'),files);
+    formats.forEach((f,i)=>media(files,f,i?f.name.replaceAll('_',' '):'Скачать PDF'));
+   }
+   if(!kind)docs(out,1,formats);
+   out.append(fold('Читать целиком',h=>{
+    const notice=small('');
+    h.append(btn('Скопировать всё',()=>copyWork(parts.map(p=>p.join('\n')).join('\n\n'),notice)),notice);
+    for(const [n,[t,v]]of parts.entries()){h.append(node('h3','',topic(parts[n],n)));text11(h,r,t,v)}
+   }))
+  }
+  for(const b of items){
+   const i=rank(b),label=[(b.sections?.length||0)+' дней','Конспект и расшифровка','Аудиоурок','Идеи и референсы'][i]||'Материал';
+   const card=tile(b.title.split(' · ')[0],label,()=>show(b),'portal');ico(card,[8,1,3,2][i]||0);tabs.append(card)
+  }
+  if(items.length)show(items[0])
  }
  function shelfBooks(h,library){
   const reading=library.blocks.filter(v=>v.group==='Чтение'&&!v.link);
