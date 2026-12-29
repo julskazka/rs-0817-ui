@@ -795,6 +795,7 @@ function cv(host,b){
  }
  for(const [key,t] of [[0,'Условия'],[1,'Опыт'],[8,'Образование'],[9,'Навыки'],[10,'Обо мне']]){
   const dest=add(t);
+  if(key===8){const study=current('sk-study');const awards=certificatesOf(study);if(awards.length){const row=wrap('tools',btn('Открыть сертификаты',()=>entry(study)));if(b.file)row.append(bundle('Резюме и сертификаты · ZIP',[b,...awards],'Резюме и сертификаты.zip'));dest.append(row)}}
   if(key===1){
    for(const [title,s] of parts.slice(1,8)){
     const lines=s.replaceAll('\u00a0',' ').split('\n'),a=wrap('career'),details=wrap('job');
@@ -882,7 +883,7 @@ function desk(r,k,group){
  const skills=all.filter(b=>b.group==='Навыки'&&resolve(b).file).map(resolve);
  const bucket=(t,label)=>[t,label];
  const tabs=[bucket(home,bank?'По задаче':'Часто нужно'),['all',bank?'Все материалы':'Все файлы'],...(
- bank?['Решения','Навыки','Шаблоны','Воронки','Сборка и код']:['Навыки','Прайсы','Документы проектов','Исходники','Комплекты ZIP']
+ bank?['Решения','Навыки','Шаблоны','Воронки','Сборка и код']:['Навыки','Прайсы','Сертификаты','Документы проектов','Исходники','Комплекты ZIP']
  ).filter(g=>groups.includes(g)).map(g=>[tag(g),taskGroup(g)+' · '+all.filter(x=>x.group===g).length]),...(bank?[['packages','Комплекты ZIP'],['chats','По переписке']]:[])];
  for(const [key,name]of tabs){const b=btn(name,()=>goTo(key));b.setAttribute('aria-pressed',String(active===key||active.startsWith('task-')&&key==='tasks'));tabbar.append(b)}
  const filters=wrap('tools'),fmt=b=>extName(resolve(b).file);
@@ -956,6 +957,8 @@ function desk(r,k,group){
    if(book?.portfolio)call('Портфолио и кейсы','6 работ · 16 страниц',()=>entry(book),book.portfolio);
    if(me){
     const cvb=targetBlock(me,'sk-me-54');if(cvb)call('Резюме','Опыт, образование и навыки',()=>entry(me,'resume'),cvb.file);
+    const study=current('sk-study'),awards=certificatesOf(study);
+    if(awards.length)call('Сертификаты',awards.map(x=>x.certificate.issuer).join(' · '),()=>entry(study)).append(certificateSet(awards));
     const art=current(me.visualLibrary);
     if(art?.visual?.bundle)call(art.title,'Мой стиль · рисунки и правила',()=>entry(me,'appearance')).append(bundle('Весь стиль · ZIP',art.visual.bundle,'style.zip'));
     if(me.partnership)call(me.partnership.groups[2],'Роли, расчёты и демо',()=>entry(me,'partnership'),me.partnership.files[0])
@@ -967,6 +970,10 @@ function desk(r,k,group){
   }
   const g=groups.find(v=>tag(v)===active),rows=g?all.filter(x=>x.group===g):all;
   controls.append(boxTitle(g?taskGroup(g):'Весь каталог'),small('Материалов · '+rows.length));
+  if(g==='Сертификаты'&&rows.length&&rows.every(x=>resolve(x).certificate)){
+   const certs=rows.map(resolve),grid=wrap('award-grid');controls.append(certificateSet(certs));out.append(grid);
+   for(const cert of certs)awardTile(grid,cert);return
+  }
   if(g==='Прайсы'&&priceView(out,rows))return;
   if(g==='Навыки'&&skills.length){
    controls.append(bundle('Скачать все скиллы · ZIP',skills,'skills.zip'));if(skillFiles.length>skills.length)controls.append(bundle('Включая другие версии · '+skillFiles.length+' файлов',skillFiles,'skills-versions.zip'));
@@ -1042,7 +1049,7 @@ function topicShelf(host,r){
 }
 function actionable(host,b){
  if(!b.recipe)return;
- const box=wrap('recipe'),copy=btn('Копировать '+(b.format==='json'||b.format==='css'?'код':'полный текст'),async()=>{
+ const box=wrap('recipe'),copy=btn('Копировать '+(['html','json','css'].includes(b.format)?'код':'полный текст'),async()=>{
   try{await navigator.clipboard.writeText(b.recipe);copy.textContent='Скопировано'}
   catch{const t=node('textarea');t.value=b.recipe;box.prepend(t);t.select()}
  });
@@ -1053,10 +1060,151 @@ function actionable(host,b){
  host.append(box)
 }
 
+function certificatesOf(r){
+ return (r?.blocks||[]).filter(x=>x.certificate&&x.file&&imageFile(x.file))
+}
+function certificateSet(items){
+ return bundle(items.length===2?'Скачать оба · ZIP':'Скачать сертификаты · ZIP',items,'Сертификаты.zip')
+}
+function awardText(items){
+ const value=items.map(b=>{
+  const c=b.certificate;
+  return '«'+b.title+'» · '+c.issuer+' · '+dated(c.signed)+' · сертификат № '+c.number+'\n'+c.result
+ }).join('\n\n');
+ const box=wrap('tools'),copy=btn('Скопировать для резюме',async()=>{
+  try{await navigator.clipboard.writeText(value);copy.textContent='Скопировано'}
+  catch{
+   let field=box.querySelector('textarea');
+   if(!field){field=node('textarea','rd-search');field.value=value;field.readOnly=true;field.rows=6;field.setAttribute('aria-label','Сведения об обучении');box.append(field)}
+   field.select()
+  }
+ });
+ box.append(copy);if(items.length>1)box.append(certificateSet(items));return box
+}
+function awardTile(host,b){
+ const c=b.certificate,f=b.file,fmt=extName(f);
+ const card=node('article','rd-award'),frame=btn('',open),caption=wrap('award-caption');
+ const picture=node('img','rd-award-print'),hint=node('span','rd-lens','Загружаю оригинал…');
+ const name=b.title+' · № '+c.number, save=btn('Скачать '+fmt,download);
+ const date=node('time','',dated(c.signed));date.dateTime=c.signed;
+ const label=wrap('award-label',node('strong','',c.issuer),date);
+ card.append(frame,caption);host.append(card);
+ frame.classList.add('rd-award-frame');ico(frame,c.size[0]>c.size[1]?2:4);
+ frame.setAttribute('aria-label','Рассмотреть сертификат · '+name);
+ frame.setAttribute('aria-haspopup','dialog');
+ picture.alt='Сертификат · '+c.holder+' · '+name;
+ picture.width=c.size[0];picture.height=c.size[1];picture.hidden=true;frame.append(picture,hint);
+ const actions=wrap('tools',save);
+ caption.append(label,node('h3','',b.title),node('p','',c.result),wrap('award-id',node('strong','','№ '+c.number),actions));
+ const owner=current(c.sample?.[0]),sample=owner&&targetBlock(owner,c.sample[1]);
+ const work=fold('В работе · '+c.practice,h=>{
+  h.append(node('p','',c.example));
+  if(sample)h.append(btn(c.artifact,()=>gotoBlock(owner,sample)));
+  h.append(small('Из моего резюме'),node('blockquote','',c.quote))
+ });
+ caption.append(work);
+ let url='',pending=false,viewer=null;
+ function download(){
+  if(!url)return;
+  const a=node('a');a.href=url;a.download=f.name;a.click()
+ }
+ function open(){
+  if(!url){loadImage();return}
+  if(viewer?.open)return;
+  const dialog=node('dialog','rd-award-view'),img=node('img'),area=wrap('award-pan',img);
+  const closeView=btn('Закрыть',()=>dialog.close()),down=btn('Скачать '+fmt,download);
+  const zoom=btn('Увеличить',()=>{
+   const large=area.classList.toggle('rd-magnify');
+   zoom.textContent=large?'Вписать в окно':'Увеличить';zoom.setAttribute('aria-pressed',String(large));
+   if(large)area.scrollLeft=(area.scrollWidth-area.clientWidth)/2;area.scrollTop=0
+  });
+  img.src=url;img.alt=picture.alt;img.onclick=()=>zoom.click();area.tabIndex=0;
+  dialog.setAttribute('aria-label',name);dialog.append(wrap('award-head',node('strong','',name),wrap('tools',zoom,down,closeView)),area,small([c.holder,dated(c.signed),c.byline].join('  ·  ')));
+  dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
+  dialog.onclose=()=>{dialog.remove();if(viewer===dialog)viewer=null};
+  card.append(dialog);viewer=dialog;dialog.showModal();closeView.focus?.()
+ }
+ function problem(){
+  picture.hidden=true;save.disabled=true;frame.disabled=false;pending=false;
+  if(url)URL.revokeObjectURL(url);url='';
+  hint.textContent='Не удалось загрузить · Повторить';frame.setAttribute('aria-label','Повторить загрузку · '+name)
+ }
+ async function loadImage(){
+  if(pending||url)return;
+  pending=true;frame.disabled=true;save.disabled=true;hint.textContent='Загружаю оригинал…';
+  try{
+   const blob=await privateBlob(f);
+   if(!card.isConnected)return;
+   url=URL.createObjectURL(blob);
+   picture.onerror=problem;picture.src=url;picture.hidden=false;hint.textContent='Рассмотреть';
+   frame.setAttribute('aria-label','Рассмотреть сертификат · '+name);
+   pending=false;frame.disabled=false;save.disabled=false
+  }catch{problem()}
+ }
+ const watch=new MutationObserver(()=>{
+  if(card.isConnected)return;
+  watch.disconnect();if(viewer?.open)viewer.close();if(url)URL.revokeObjectURL(url);url=''
+ });
+ watch.observe(root,{childList:true,subtree:true});loadImage()
+}
+function learningRoom(r,raw,group,via){
+ const all=certificatesOf(r),me=current('sk-me'),focus=raw&&raw.id!==r.blocks[0].id?raw:null;
+ const only=group&&group!=='Главное'?group:'',show=b=>focus?focus===b:(!only||b.group===only);
+ const awards=all.filter(show),tools=[];
+ if(via)tools.push(btn('К важным файлам',()=>openGroup(via,'Сертификаты')));
+ if(focus||only)tools.push(btn('Все обучения',()=>entry(r)));
+ if(me&&targetBlock(me,'sk-me-54')?.resume)tools.push(btn('Резюме',()=>entry(me,'resume')));
+ if(!focus&&!only)tools.push(btn('Добавить запись',()=>blockForm(r)));
+ document.body.classList.remove('project-open');
+ head(r.title,'',tools);
+ const page=wrap('page');page.classList.add('rd-school');root.append(page);
+ function mount(title,cls,action){
+  const section=node('section','rd-school-'+cls),top=wrap('school-head',node('h2','',title));
+  if(action)top.append(action);section.append(top);page.append(section);return section
+ }
+ if(awards.length){
+  const wall=mount(awards.length===1?'Сертификат':'Мои сертификаты','gallery',awardText(awards));
+  const grid=wrap('award-grid');wall.append(grid);
+  for(const b of awards)awardTile(grid,b)
+ }
+ const extra=[];
+ for(const b of r.blocks.filter(show)){
+  if(all.includes(b)||b.id===r.blocks[0].id)continue;
+  if(b.exercise){
+   const e=b.exercise,area=mount(b.title,'practice',link(b.linkLabel,b.link)),info=wrap('lesson');
+   const [brand,title,subtitle,copy,cta]=e.preview;
+   const preview=wrap('widget',node('small','',brand),node('strong','',title),node('span','',subtitle),node('p','',copy),node('b','',cta));
+   preview.setAttribute('aria-label','Макет сообщения');
+   const flow=wrap('lesson-path');e.steps.forEach(t=>flow.append(node('span','',t)));
+   info.append(small('Учебная практика  ·  '+dated(e.date)),node('h3','',e.title),flow,node('p','',e.guide));
+   const code=fold('Посмотреть и скопировать HTML',h=>actionable(h,b),focus===b);
+   info.append(btn('Скачать виджет · HTML',()=>saveBlob(new Blob([b.recipe],{type:'text/html;charset=utf-8'}),e.name)));
+   area.append(wrap('lesson-grid',info,wrap('widget-shell',preview,small('Макет сообщения в боте'))),code)
+  }else if(b.mentoring){
+   const area=mount(b.title,'mentoring'),list=wrap('mentor-list');
+   for(const [i,[title,role]]of b.mentoring.entries())list.append(wrap('mentor',node('span','',String(i+1).padStart(2,'0')),wrap('role',node('h3','',title),node('p','',role))));
+   area.append(list)
+  }else if(b.degree){
+   const c=b.degree,area=mount(b.title,'base',small(c.year+' · '+c.status));
+   area.append(node('h3','',c.school),node('p','',c.track+' · Специальность «'+c.speciality+'»'))
+  }else extra.push(b)
+ }
+ if(extra.length){
+  const area=mount('Мои записи','extra');
+  for(const b of extra)area.append(fold(b.title,h=>content(h,b,r),focus===b))
+ }
+ if(!only&&!focus){
+  const actions=wrap('tools',btn('Редактировать раздел',()=>recordForm(r,r.type)),btn('Все записи',()=>go(r.type,null,null,'classic')));
+  if(list8(r))actions.append(btn('Исходные материалы',()=>entry(r,'depot')));
+  page.append(actions)
+ }
+}
 function special(r){
  const k=state.chapter||'',self=r.collectionKind==='identity',art=self?r:current(r.visualLibrary),group=k.startsWith('rd-')?optionsOf(r)[Number(k.slice(3))]:'';
  const me=r.id==='sk-me',book=current('sk-cases'),raw=k.startsWith('read-')?targetBlock(r,k.slice(5)):null;
  if(k==='depot'){depot8(r);return true}
+ if(r.id==='sk-study'&&certificatesOf(r).length&&(!k||k==='overview'||k==='library'||raw||group)){learningRoom(r,raw,group);return true}
+ if(raw?.ref&&resolve(raw).certificate&&current(raw.ref[0])){learningRoom(current(raw.ref[0]),resolve(raw),'',r);return true}
  if(me&&r.journalPath&&(k==='diary'||k.startsWith('journal-'))){journal(r,k.slice(8));return true}
  if(r.deskIndex&&(!k||group||k.startsWith('bank-'))){desk(r,k,group);return true}
  if(book?.portfolio&&((r===book&&(!k||group))||(me&&(group==='Портфолио'||k==='portfolio'||raw?.target===book.id)))){

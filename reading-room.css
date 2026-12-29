@@ -478,3 +478,61 @@ html.drawer-open body.preview-page #sidebar .brand{min-height:48px}
 .rd-page .rd-source-body .rd-document{max-width:100%;margin-inline:0}
 .rd-page .rd-vault .rd-btn:focus-visible,.rd-page .rd-vault summary:focus-visible{outline:2px solid var(--pv-text);outline-offset:-3px}
 @media(max-width:540px){.rd-page .rd-vault-link{padding:13px}.rd-page .rd-vault-link .rd-btn{width:100%}.rd-page .rd-plates{grid-template-columns:minmax(0,1fr)}.rd-page .rd-thumbnail img{height:216px}.rd-page .rd-vault-list>.rd-sub>.rd-inside{padding-inline:0}}
+
+/* Education · use the painted paper and landscapes of this workspace. */
+.rd-page.rd-school{container-type:inline-size;gap:20px}
+.rd-school>section{background:var(--pv-surface);padding:clamp(18px,3vw,32px);border:1px solid var(--pv-border);border-radius:18px;box-shadow:0 8px 24px #1c231d09}
+.rd-school>.rd-school-gallery{background:none;border:0;border-radius:0;box-shadow:none;padding:0}
+.rd-school-head,.rd-award-label,.rd-award-id,.rd-award-head{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:9px 14px}
+.rd-school-head{margin:0 0 18px}
+.rd-school-gallery>.rd-school-head{background:var(--pv-surface);border:1px solid var(--pv-border);padding:11px 16px;border-radius:15px;margin-bottom:14px}
+.rd-page .rd-school-head h2{display:flex;align-items:center;gap:12px;margin:0;font:500 23px/1.25 Georgia,serif}
+.rd-page .rd-school-head h2:before{content:"";display:block;flex:0 0 9px;height:9px;transform:rotate(45deg);background:var(--pv-border);box-shadow:inset 0 0 0 2px var(--pv-input);border:1px solid var(--pv-border);margin:0 3px}
+.rd-award-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,322px),1fr));gap:clamp(14px,2vw,24px);width:100%;align-items:start}
+.rd-page .rd-award{container-type:inline-size;display:grid;grid-template-rows:auto 1fr;isolation:isolate;border-radius:18px;box-shadow:0 5px 22px #142b2520;border:1px solid var(--pv-border);background:var(--pv-input);overflow:hidden}
+.rd-page .rd-award .rd-award-frame{cursor:zoom-in;position:relative;display:grid;width:100%;height:clamp(238px,69cqi,366px);place-items:center;border:0;border-radius:0;border-bottom:1px solid var(--pv-border);background:linear-gradient(120deg,#12322be0,#142e2f80),var(--rd-art) center/cover,#163530;padding:22px 24px 38px}
+.rd-page .rd-award-frame:before,.rd-page .rd-award-frame:after{content:"";position:absolute;pointer-events:none;inset:9px;border:1px solid #e8d0a67d;border-radius:11px 11px 0 0}
+.rd-page .rd-award-frame:after{inset:13px;border-radius:7px 7px 0 0;border-color:#f0d9ad55}
+.rd-page .rd-award-frame:focus-visible{outline:3px solid #f8d281;outline-offset:-5px}
+.rd-page .rd-award-print{position:absolute;inset:23px 25px 39px;display:block;width:calc(100% - 50px);height:calc(100% - 62px);object-fit:contain;filter:drop-shadow(0 6px 10px #001a19a1);transition:transform .18s ease}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.rd-page .rd-award-frame:hover img{transform:scale(1.025)}}
+.rd-page .rd-lens{position:absolute;z-index:1;bottom:0;background:#153931;color:#fff4d8;border:1px solid #c8ae77;border-bottom:0;padding:5px 16px 6px;border-radius:10px 10px 0 0;text-align:center;font:500 13px/1.35 system-ui,sans-serif}
+.rd-page .rd-award-frame:hover .rd-lens{background:#f7eacf;color:#14322f}
+.rd-page .rd-award-frame:disabled{cursor:progress;opacity:1}
+.rd-award-caption{padding:clamp(16px,5cqi,24px);display:flex;flex-direction:column;gap:10px}
+.rd-page .rd-award-label{color:var(--pv-muted);font:500 13px/1.35 system-ui,sans-serif;gap:5px}
+.rd-page .rd-award-label strong{letter-spacing:.085em;text-transform:uppercase;font-size:12px}
+.rd-page .rd-award h3,.rd-page.rd-school h3{font:600 20px/1.3 Georgia,serif;margin:0;color:var(--pv-text)}
+.rd-page .rd-award p,.rd-page.rd-school p{max-width:none;font:400 15px/1.55 system-ui,sans-serif;margin:0}
+.rd-page .rd-award-caption>p{min-height:4.65em}
+.rd-page .rd-award-id{margin-top:auto;gap:8px}
+.rd-page .rd-award-id>strong{font:500 17px/1.25 Georgia,serif;font-variant-numeric:lining-nums;letter-spacing:.035em;white-space:nowrap}
+.rd-page .rd-award-caption .rd-sub{border-bottom:0;margin:3px 0 0;border-top:1px solid var(--pv-border)}
+.rd-page .rd-award-caption .rd-sub>summary{padding:13px 0 0;font:600 15px/1.4 system-ui,sans-serif}
+.rd-page .rd-award-caption .rd-inside{display:grid;gap:12px;padding:12px 0 0;justify-items:start}
+.rd-page .rd-award-caption blockquote{margin:0;padding:10px 14px;border-left:2px solid var(--pv-border);background:var(--pv-soft);font:400 14px/1.6 system-ui,sans-serif}
+.rd-page dialog.rd-award-view{position:fixed;inset:0;margin:auto;width:min(96vw,1320px);max-width:none;height:94vh;height:94dvh;max-height:none;padding:12px 16px;background:var(--pv-input);color:var(--pv-text);border:1px solid var(--pv-border);border-radius:16px;overflow:auto;overscroll-behavior:contain}
+.rd-page dialog.rd-award-view[open]{display:grid;grid-template-rows:auto minmax(120px,1fr) auto;gap:10px}
+.rd-page .rd-award-view::backdrop{background:#071b1be3}
+.rd-page .rd-award-view .rd-award-pan{overflow:auto;background:#142e2d;overscroll-behavior:contain;border-radius:8px}
+.rd-page .rd-award-view img{display:block;cursor:zoom-in;max-width:none;max-height:none;width:100%;height:100%;object-fit:contain}
+.rd-page .rd-award-view .rd-magnify img{cursor:zoom-out;width:auto;height:auto;min-width:100%;margin:auto}
+.rd-page .rd-award-view .rd-meta{text-align:center}
+.rd-page .rd-lesson-grid,.rd-page .rd-mentor-list{display:grid;grid-template-columns:minmax(0,1fr) minmax(256px,38%);gap:18px;align-items:center}
+.rd-lesson{display:grid;gap:15px;justify-items:start}
+.rd-lesson-path{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;font:600 14px/1.6 system-ui,sans-serif;color:var(--pv-muted)}
+.rd-lesson-path span+span:before{content:"→";margin-right:10px;color:var(--pv-text)}
+.rd-widget-shell{text-align:center}
+.rd-page .rd-widget{display:grid;gap:7px;max-width:350px;padding:20px 15px;margin:0 auto 4px;border-radius:14px;background:#30201d;color:#f8f1eb;border:1px solid #d4b18a;text-align:center;font:400 15px/1.25 Arial,sans-serif}
+.rd-page .rd-widget small{font-size:12px;letter-spacing:3px;color:#e9ceac}
+.rd-page .rd-widget strong{font-size:20px;color:#f8f1eb}
+.rd-page .rd-widget span{color:#e9ceac}
+.rd-page .rd-widget b{padding:12px 8px;border-radius:8px;background:#e9ceac;color:#30201d;font-size:14px}
+.rd-page .rd-widget p{margin:7px 0;font:400 14px/1.5 Arial,sans-serif;color:#f8f1eb}
+.rd-school-practice>.rd-sub{margin:16px 0 0}
+.rd-page .rd-mentor-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));align-items:stretch}
+.rd-page .rd-mentor{display:flex;gap:14px;padding:16px 14px;background:var(--pv-soft);border-inline-start:2px solid var(--pv-border)}
+.rd-page .rd-mentor>span{font:italic 18px/1.4 Georgia,serif;color:var(--pv-muted)}
+.rd-page .rd-mentor h3,.rd-page .rd-school-base h3{font-size:18px;margin-bottom:6px}
+@container (max-width:660px){.rd-page .rd-lesson-grid{grid-template-columns:minmax(0,1fr)}.rd-page .rd-school-head h2{font-size:20px}}
+@media(max-width:560px){.rd-page .rd-award-view .rd-btn{padding:8px 10px;font-size:13px}.rd-page dialog.rd-award-view{padding:10px}.rd-page .rd-award-view .rd-tools{gap:6px}.rd-page .rd-award-caption>p{min-height:0}.rd-page .rd-school-head .bk-primary{width:100%;text-align:center}}
