@@ -549,7 +549,7 @@ function index23(host,groups,all,go,r){
  const buckets=(files?['Отправить заказчику','Мой стиль','Скиллы и разработка','Шаблоны и воронки']:['Отправить заказчику','Проекты и заказчики','Скиллы и разработка','Дизайн и шаблоны']).map(t=>wrap('shelf23',node('h3','',t)));
  for(const g of groups){
   const i=files?(/прайс|резюме|сертификат|портфолио/i.test(g)?0:g==='Фирменный стиль'?1:/навыки|сборк|zip/i.test(g)?2:3):/прайс|резюме|сертификат|портфолио|воронки/i.test(g)?0:/проект|общие материалы|аналитика|совместная/i.test(g)?1:/навыки|сборк|инструкции|zip|исходники|инструмент/i.test(g)?2:3;
-  const b=btn(r?.catalogLabels?.[g]||taskGroup(g),()=>go(g));b.append(small(String(all.filter(x=>x.group===g).length)));buckets[i].append(b)
+  const b=btn(files&&g==='Сборка и код'?nbTitle29:r?.catalogLabels?.[g]||taskGroup(g),()=>go(g));b.append(small(String(all.filter(x=>x.group===g).length)));buckets[i].append(b)
  }
  for(const b of buckets)if(b.children.length>1)cols.append(b)
 }
@@ -1891,12 +1891,132 @@ function loadTool(host,b,owner){
 const extName=f=>f?.name?.split('.').pop().toUpperCase()||'Текст';
 const bytesLabel=f=>f.size>1048576?(f.size/1048576).toFixed(1).replace('.',',')+' МБ':Math.ceil(f.size/1024)+' КБ';
 const taskGroup=g=>g==='Навыки'?'Скиллы':g;
+const nbTitle29='Вайбкодинг + NotiBot';
+const nbGuide29=()=>readEdition('materials/notibot29.json');
+const nbBlock29=id=>targetBlock(current('sk-solution'),'sk-solution-'+id);
+async function nbExtras29(d){
+ const decks=await readEdition(index8().path);
+ return d.extras.map(([owner,hash,title])=>{
+  const v=decks[owner].find(x=>x.ref?.[2]===hash);
+  if(!v)throw Error('Материал не найден');
+  return {...v,title,owner}
+ })
+}
+async function nbZip29(d,i,notify){
+ const files=Object.create(null),enc=new TextEncoder(),all=i===3,dirs=['01-page','02-referral','03-handbook'];
+ const get=async f=>new Uint8Array(await (await privateBlob(f)).arrayBuffer());
+ const kit=async id=>get(targetBlock(current('sk-files'),'sk-files-pack'+id).file);
+ const put=(name,t)=>{files[name]=enc.encode(t)};
+ if(all)put('START.txt',d.title+'\n\n'+d.about);
+ for(const [j,p]of d.parts.entries()){
+  if(!all&&j!==i)continue;
+  const path=all?dirs[j]+'/':'';
+  notify(p.title);
+  put(path+'START.txt',[p.title2,p.lead,p.need,p.tip,...p.steps.map(([a,b],n)=>(n+1)+'. '+a+'\n'+b),'Проверка',...p.checks.map(v=>'[ ] '+v)].join('\n\n'));
+  put(path+'PROMPT.txt',p.prompt);
+  if(j<2){
+   const original=window.fflate.unzipSync(await kit(j?4111:1422));
+   for(const [file,data]of Object.entries(original)){
+    const name=file.replace(/^03-notibot-standalone\//,'');
+    if(!name||name.endsWith('/'))continue;
+    if(!/^(?:js\/|docs\/)?[A-Za-z0-9_.-]+\.(?:js|md)$/.test(name))throw Error('Неизвестный файл');
+    files[path+name]=data
+   }
+   if(!files[path+'js/notibot-bridge.js']||!files[path+'NOTIBOT-SKILL.md']||j&&!files[path+'js/notibot-referral.js'])throw Error('Проверьте комплект');
+  }else{
+   for(const [id,title]of p.files){
+    notify(title);const b=resolve(nbBlock29(id));
+    if(b.file)files[path+id+'/'+b.file.name.replace(/[\\/:*?"<>|]/g,'-')]=await get(b.file);
+    else put(path+id+'.txt',[title,b.notes,...(b.sections||[]).map(([t,v])=>t+'\n'+v)].join('\n\n'))
+   }
+   files[path+'payments/05-products-payments.zip']=await kit(5245);
+   const landing=targetBlock(current('sk-jg-1'),'sk-jg-1-12');
+   files[path+'landing/landing.md']=await get(landing.file);
+   for(const x of await nbExtras29(d)){
+    notify(x.title);
+    files[path+'landing/'+(x.name||'ideas.txt').replace(/[\\/:*?"<>|]/g,'-')]=await bytes8(x.ref)
+   }
+  }
+ }
+ if(all){
+  put('04-history/README.txt',d.history);
+  files['04-history/notibot-integration.js']=await get(nbBlock29('kit5702').file)
+ }
+ return new Blob([window.fflate.zipSync(files,{level:0})],{type:'application/zip'})
+}
+function nbDownload29(i,label){
+ const b=btn(label,async()=>{
+  b.disabled=true;
+  try{
+   const zip=await nbZip29(await nbGuide29(),i,t=>{b.textContent='Собираю · '+t});
+   saveBlob(zip,'NotiBot-'+['page','referral','handbook','all'][i]+'.zip');b.textContent=label
+  }catch{b.textContent='Повторить загрузку · '+label}finally{b.disabled=false}
+ });return b
+}
+function nbRoom29(r,k){
+ const page=surface(r,nbTitle29,'Инструкции, промпты и исходники',[btn('Важные файлы',()=>entry(r)),nbDownload29(3,'Скачать весь комплект · ZIP')]);
+ const box=wrap('nb29');page.append(box);
+ async function load(){
+  box.replaceChildren(small('Открываю инструкции…'));
+  try{
+   const d=await nbGuide29();if(!box.isConnected)return;
+   const i=['bank-notibot','bank-referral','bank-handbook'].indexOf(k),p=d.parts[i];
+   const tabs=wrap('life-tabs');
+   d.parts.forEach((x,n)=>{
+    const b=btn(x.title,()=>entry(r,['bank-notibot','bank-referral','bank-handbook'][n]));
+    b.setAttribute('aria-pressed',String(i===n));tabs.append(b)
+   });
+   const top=wrap('intro29',small('0'+(i+1)+'  /  03'),node('h2','',p.title2),desc(p.lead));ico(top,[0,1,3][i]);
+   const prompt=wrap('nested'),note=small(''),tools=wrap('tools'),copy=btn('Копировать промпт',()=>copyWork(p.prompt,note));
+   copy.classList.add('bk-primary');tools.append(copy,nbDownload29(i,['Скачать подключение · ZIP','Скачать приглашения · ZIP','Скачать справочник · ZIP'][i]),note);
+   box.replaceChildren(tabs,top,tools,desc(i===2?'В справочнике есть примеры из твоих материалов. Перед отправкой другому человеку проверь состав архива.':'Для нового чата приложи ZIP этой вкладки и папку своего проекта. Затем вставь промпт.'),line('Что подготовить',p.need),fold('Прочитать промпт для нового чата',h=>{rich(h,p.prompt);h.append(btn('Скачать промпт · TXT',()=>saveText(p.prompt,p.title)))}),wrap('check23',desc(p.tip)));
+   function line(title,t){return wrap('note26',node('strong','',title),desc(t))}
+   box.append(boxTitle(i===2?'Возможности и ограничения':'Порядок действий'));
+   p.steps.forEach(([t,v],j)=>box.append(line((j+1)+'. '+t,v)));
+   const progress=small(''),checks=wrap('checks29'),key='notibot29/'+i;
+   let checked=memory.get(key)||[];
+   function update(){memory.set(key,checked);progress.textContent='Проверено · '+checked.length+' из '+p.checks.length}
+   p.checks.forEach((t,n)=>{
+    const row=node('label'),c=node('input');c.type='checkbox';c.checked=checked.includes(n);
+    c.onchange=()=>{checked=checked.filter(v=>v!==n);if(c.checked)checked.push(n);update()};
+    row.append(c,node('span','',t));checks.append(row)
+   });update();
+   box.append(wrap('tools',boxTitle('Проверка'),progress),checks,boxTitle('Файлы и материалы'));
+   const bank=current('sk-solution');
+   for(const [id,title]of p.files){
+    const b=nbBlock29(id);if(!b)continue;
+    const f=resolve(b).file,row=wrap('tools',btn(title,()=>gotoBlock(bank,b)));
+    if(f)media(row,f,'Скачать '+extName(f));box.append(row)
+   }
+   if(i===2){
+    const h=wrap('nested');box.append(h);
+    const owner=current('sk-jg-1'),landing=targetBlock(owner,'sk-jg-1-12');
+    h.append(btn(landing.title,()=>gotoBlock(owner,landing)));
+    const pay=targetBlock(r,'sk-files-pack5245');media(h,pay.file,'Продукты и платежи · ZIP');
+    box.append(fold('Руководства по посадочным и лид-магнитам',async host=>{
+     try{shelves8(host,r,await nbExtras29(d))}catch{host.append(desc('Не удалось открыть архив. Повтори загрузку.'))}
+    }),fold('История версий · 1.0.0 и 1.1.0',host=>{
+     host.append(desc(d.history));for(const key of ['kit1072','kit5702']){const f=nbBlock29(key).file;media(host,f,'Скачать '+f.name)}
+    }))
+   }else{
+    const src=targetBlock(r,i?'sk-files-pack4111':'sk-files-pack1422');
+    media(box,src.file,'Скачать исходный ZIP без дополнений')
+   }
+   box.append(fold('Что находится в общем ZIP',h=>h.append(desc(d.about),nbDownload29(3,'Скачать весь комплект · ZIP'))))
+  }catch{box.replaceChildren(btn('Открыть инструкции ещё раз',load))}
+ }
+ load()
+}
+
 function desk(r,k,group){
+ if(r.id==='sk-files'&&['bank-notibot','bank-referral','bank-handbook'].includes(k))return nbRoom29(r,k);
  const bank=!!r.routesForTools,source=r.blocks.filter(b=>b.group!=='Главное');
  const order=[...new Set(source.filter(b=>!r.skillFamilies?.[b.id]).map(b=>b.group))];
- const omitted=new Set(r.catalogOmit||[]),label28=g=>r.catalogLabels?.[g]||taskGroup(g);
+ const nb=r.id==='sk-files',nbRow=x=>nb&&x.id==='sk-files-kit1072';
+ const omitted=new Set(r.catalogOmit||[]),label28=g=>nb&&g==='Сборка и код'?nbTitle29:r.catalogLabels?.[g]||taskGroup(g);
+ if(nb)for(const n of [5702,4028,2168,80024])omitted.add('sk-files-kit'+n);
  const full=source.filter(b=>!omitted.has(b.id)),all=full.filter(b=>!r.skillFamilies?.[b.id]),home=bank?'tasks':'pick';
- const goTo=key=>entry(r,key===home?'':'bank-'+key);
+ const goTo=key=>entry(r,key===home?'':'bank-'+(nb&&key===tag('Сборка и код')?'notibot':key));
  const buttons=[btn('Добавить запись',()=>blockForm(r)),btn('Все вложения',()=>entry(r,'zip'))];
  const other=current(bank?'sk-files':'sk-solution');
  if(other)buttons.unshift(btn(other.title,()=>entry(other)));
@@ -1913,7 +2033,7 @@ function desk(r,k,group){
  bank?['Решения','Навыки','Шаблоны','Воронки','Сборка и код']:['Навыки','Прайсы','Сертификаты','Рабочие шаблоны','Комплекты ZIP']
  ).filter(g=>groups.includes(g)).map(g=>[tag(g),label28(g)+' · '+all.filter(x=>x.group===g).length]),...(bank?[['packages','Комплекты ZIP'],['chats','По переписке']]:[])];
  for(const [key,name]of tabs){const b=btn(name,()=>goTo(key));b.setAttribute('aria-pressed',String(active===key||active.startsWith('task-')&&key==='tasks'));tabbar.append(b)}
- const filters=wrap('tools'),fmt=b=>extName(resolve(b).file);
+ const filters=wrap('tools'),fmt=b=>nbRow(b)?'ZIP':extName(resolve(b).file);
  const src=b=>resolve(b).collection||current(b.ref?.[0])?.title||current(resolve(b).target)?.title||'Без привязки';
  const vals=fn=>[...new Set(all.map(fn))].filter(Boolean).sort((a,b)=>a.localeCompare(b,'ru')).map(v=>[v,v]);
  let format='',origin='',category='',toolCorpus=null;
@@ -1923,6 +2043,7 @@ function desk(r,k,group){
  function cards(host,items){
   const list=wrap('tool-list');host.append(list);
   for(const [idx,x]of items.entries()){
+   if(nbRow(x)){const card=tile(nbTitle29,'Подключение страницы, приглашения друзей и справочник',()=>goTo('notibot'),'cover','3 направления · промпты и ZIP');ico(card,4);list.append(card);continue}
    const b=resolve(x),f=b.file,open=()=>gotoBlock(r,x);
    const item=wrap('tool-line'),left=btn('',open),line=wrap('tools');
    const kind=b.kind||label28(x.group);
@@ -1945,7 +2066,7 @@ function desk(r,k,group){
   if(filter){
    const hits23=full.filter(x=>{
     const b=resolve(x);
-    return (!category||category===x.group)&&(!format||fmt(x)===format)&&(!origin||src(x)===origin)&&(!term||matches([x.title,label28(x.group),b.title,b.notes,b.kind,b.source,src(x),b.file?.name,b.application?.join(' '),b.recipe,b.sections?.flat().join(' '),b.pages?.map(p=>p.text).join(' '),toolCorpus?.[b.id]?.flat().join(' ')].join(' '),term))
+    return (!category||category===x.group)&&(!format||fmt(x)===format)&&(!origin||src(x)===origin)&&(!term||matches([x.title,label28(x.group),nbRow(x)?'SDK рефералы приглашения друзья промпт формы платежи справочник notibot-bridge.js notibot-integration.js notibot-referral.js REFERRAL-GUIDE.md SDK-reference.md':'',b.title,b.notes,b.kind,b.source,src(x),b.file?.name,b.application?.join(' '),b.recipe,b.sections?.flat().join(' '),b.pages?.map(p=>p.text).join(' '),toolCorpus?.[b.id]?.flat().join(' ')].join(' '),term))
    });
    const found=[...new Set(hits23.map(x=>targetBlock(r,family8(r,x))))].filter(Boolean);
    const versions23=hits23.filter(x=>r.skillFamilies?.[x.id]);
@@ -1968,7 +2089,7 @@ function desk(r,k,group){
   }
   if(active.startsWith('task-')&&bank){
    const t=r.routesForTools[Number(active.slice(5))];
-   if(t){const [title,hint,ids]=t;out.append(boxTitle(title),desc(hint));if(ids.includes(r.visualMethod))out.append(btn('Открыть весь стиль',()=>entry(r,'appearance')));
+   if(t){const [title,hint,ids]=t;out.append(boxTitle(title),desc(hint));if(ids.includes('sk-solution-kit1072'))out.append(btn(nbTitle29,()=>entry(current('sk-files'),'bank-notibot')));if(ids.includes(r.visualMethod))out.append(btn('Открыть весь стиль',()=>entry(r,'appearance')));
     guideData23(out,(host,data)=>{
      const links=wrap('tools');
      for(const [key,g]of Object.entries(data)){const p=current(key);if(p&&!p.archived&&g.task===Number(active.slice(5)))links.append(btn(p.title,()=>entry(p,'library')))}
@@ -2010,10 +2131,12 @@ function desk(r,k,group){
    }
    if(skills.length)call('Скиллы','Все инструкции · '+skills.length,()=>goTo(tag('Навыки'))).append(bundle('Все скиллы · ZIP',skills,'skills.zip'));
    if(groups.includes('Прайсы'))call('Прайсы','Три предложения · полные и краткие',()=>goTo(tag('Прайсы')));
+   call(nbTitle29,'Подключение, приглашения и справочник',()=>goTo('notibot')).append(nbDownload29(3,'Скачать весь комплект · ZIP'));
    home24.append(boxTitle('Все разделы'));index23(home24,groups,all,g=>goTo(tag(g)),r);return
   }
   const g=groups.find(v=>tag(v)===active),rows=g?all.filter(x=>x.group===g):all;
   controls.append(boxTitle(g?label28(g):'Весь каталог'),small('Материалов · '+rows.length));
+  if(nb&&g==='Сборка и код'){cards(out,rows);return}
   if(g==='Сертификаты'&&rows.length&&rows.every(x=>resolve(x).certificate)){
    const certs=rows.map(resolve),grid=wrap('award-grid');controls.append(certificateSet(certs));out.append(grid);
    for(const cert of certs)awardTile(grid,cert);return
