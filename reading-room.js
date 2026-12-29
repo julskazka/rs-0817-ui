@@ -25,7 +25,7 @@ const word=(n,a,b,c)=>n+' '+(n%100>=11&&n%100<=14?c:n%10===1?a:n%10>1&&n%10<5?b:
 const named=n=>word(n,'проект','проекта','проектов');
 const targetBlock=(r,id)=>r.blocks?.find(b=>b.id===id);
 const gotoBlock=(r,b)=>entry(r,'read-'+b.id);
-const optionsOf=r=>[...new Set((r.blocks||[]).map(b=>b.group||'Заметки'))];
+const optionsOf=r=>{const all=[...new Set((r.blocks||[]).map(b=>b.group||'Заметки'))];return r.groupSlots?[...r.groupSlots.map(g=>all.includes(g)?g:null),...all.filter(g=>!r.groupSlots.includes(g))]:all};
 const dated=s=>s?.split('-').reverse().join('.');
 const boxTitle=t=>node('h2','',t);
 const desc=t=>node('p','',t);
@@ -321,9 +321,9 @@ function assets8(host,r,opt={}){
  draw()
 }
 function depot8(r){
- const page=surface(r,r.id==='sk-files'?'Файлы по проектам':r.title,'Тексты, изображения, встречи и ссылки',[btn('← '+r.title,()=>entry(r))]);
+ const page=surface(r,r.id==='sk-me'?'Мои иллюстрации':r.id==='sk-files'?'Файлы по проектам':r.title,r.id==='sk-me'?'Картинки для представления MiniApp':'Тексты, изображения, встречи и ссылки',[btn('← '+r.title,()=>entry(r))]);
  if(r.type==='projects')page.prepend(tabsFor(r,'library'));
- assets8(page,r,{global:r.id==='sk-files',where:r.id==='sk-me'?v=>!v.personal:null})
+ assets8(page,r,{global:r.id==='sk-files',where:r.id==='sk-me'?v=>!v.personal&&v.k==='Фото и макеты':null})
 }
 function familyShelf8(host,r,chosen,blocks){
  const notes=r.notebooks?.[chosen]||[];
@@ -367,6 +367,7 @@ function workspaceView(r,key){
  const rows=(info.keys||[]).map(k=>targetBlock(r,k)).filter(Boolean);
  const next=rows[0]||r.blocks[0],status=wrap('tools');
  el.append(tabsFor(r,key));root.append(el);
+ if(r.id==='sk-combo'&&r.partnership){const action=tile(r.partnership.groups[2],'Роли, цены, два продукта и файлы',()=>entry(r,'partnership'),'cover');ico(action,3);el.append(action)}
  if(key==='path'){el.append(article);pickBoard(article,r);libraryButton(article,r);return}
  if(key==='library'){
   el.append(article);article.append(boxTitle('Материалы проекта'));
@@ -671,14 +672,14 @@ function pitch12(area,r){
   if(!d.pitch)return;
   const row=wrap('tools'),out=wrap('pitch12');
   const pitches=d.intro?[['Для первого знакомства',d.intro],...d.pitch]:d.pitch;
-  h.append(boxTitle('Что я умею'),row,out);
+  h.append(row,out);
   function paint(i){
    const [title,text]=pitches[i];out.replaceChildren();
    Array.from(row.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
    formatted13(out,r,title,text);
   }
   pitches.forEach(([label],i)=>row.append(btn(label,()=>paint(i))));paint(0);
-  h.append(btn('Посты и самопрезентации',()=>entry(r,'profile-posts')),boxTitle('По направлениям'))
+  h.append(btn('Посты и самопрезентации',()=>entry(r,'profile-posts')))
  })
 }
 function formatted13(host,r,title,text){
@@ -755,7 +756,7 @@ function clientExamples13(out,r,d){
    catch{sayWork(notice,'Не удалось собрать PDF. Повтори загрузку или скачай экраны ниже.')}finally{download.disabled=false}
   });download.classList.add('bk-primary');
   show.replaceChildren(node('h3','',b.title),small('Сообщение к файлу'),node('p','',msg),wrap('tools',download,btn('Скопировать сообщение',()=>copyWork(msg,notice)),btn('В ответ',()=>addWork(r,msg,notice)),btn('Открыть кейс',()=>gotoBlock(book,b))),notice);
-  gallery(show,b)
+  gallery(show,b);sales14(show,r,d.offer?.cases[Number(b.id.split('-').pop())-1])
  }
  const labels=['Игра с картами','Карта цен','Воркшоп','Telegram и MAX','Распродажа','Премия'];
  cases.forEach((b,i)=>tabs.append(btn(labels[Number(b.id.split('-').pop())-1],()=>view(i))));
@@ -770,7 +771,7 @@ function flow12(area,r,entries,fromCase){
   const titles=['Моя воронка','Примеры для клиентов','Сценарии по задачам'];
   function paint(i){
    out.replaceChildren();Array.from(bar.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
-   if(i===0)return demo12(out,r,d.spec);
+   if(i===0)return demo12(out,r,d.spec,d.offer);
    if(i===1)return clientExamples13(out,r,d);
    const select=wrap('tools'),body=wrap('scenario12');
    out.append(boxTitle('Что должен сделать клиент?'),select,body);
@@ -783,7 +784,7 @@ function flow12(area,r,entries,fromCase){
     const rows=[['Тексты кнопок',a+'  →  '+b],['Если человек вернулся',repeat],['Что измерять',measure]];
     rows.forEach(([k,v])=>guide.append(wrap('bio-line',node('strong','',k),node('div','',v))));
     if(example)fromCase(body,example);
-    workPart(body,r,body,[title,path,copy,...rows.map(x=>x.join('\n'))].join('\n\n'),{title})
+    workPart(body,r,body,[title,path,copy,...rows.map(x=>x.join('\n'))].join('\n\n'),{title});sales14(body,r,d.offer?.flows[j])
    }
    ['Записаться','Прийти на эфир','Пройти игру','Добавить цену','Купить продукт'].forEach((t,j)=>select.append(btn(t,()=>show(j))));show(0)
   }
@@ -800,7 +801,7 @@ function flow12(area,r,entries,fromCase){
   }))
  })
 }
-function demo12(host,r,sections){
+function demo12(host,r,sections,offer){
  const section=n=>sections[n+2][1];
  const part=(s,t)=>s.split('## '+t+'\n')[1]?.split('\n## ')[0].trim()||'';
  const types=section(2).split(/^### Карточка \d+\s*$/m).slice(1).map(t=>t.split('## Реализация')[0].trim().replace(/^\d+\s*/,'').split(/\n\n/));
@@ -811,6 +812,7 @@ function demo12(host,r,sections){
  const nav=wrap('map12'),box=wrap('walk12'),back=wrap('tools');
  let project=-1,goal=-1;
  host.append(boxTitle('Как клиент выбирает MiniApp'),node('p','','Пройди путь клиента от знакомства до заявки. Это демонстрация, данные никуда не отправляются.'),nav,box,back);
+ const sales=wrap('offer14');host.append(sales);
  function step(i){
   nav.replaceChildren();box.replaceChildren();back.replaceChildren();
   steps.forEach((t,j)=>{
@@ -847,8 +849,36 @@ function demo12(host,r,sections){
    const text=[types[project][0],goals[goal],results[goal],part(section(9),'Поля формы'),part(section(10),'Текст')].join('\n\n');
    workPart(box,r,box,text,{title:'Путь клиента'})
   }
+  sales.replaceChildren();
+  if(offer)sales14(sales,r,(i>=3&&offer.goals[goal]?offer.goals[goal]+'\n\n':'')+offer.base)
  }
  step(0)
+}
+function catalog14(host,r,parts,index){
+ loadWork11(host,(h,d)=>{
+  const items=parts.map(([name,body],i)=>({name,i,lead:d.inventory?.[i],lines:body.split('\n').map(x=>x.trim()).filter(Boolean)})).filter(v=>index<0||v.i===index);
+  const title=index<0?'Мои компетенции':items[0].name;
+  const intro=index<0&&d.intro?d.intro.split('**Что я умею**')[0].trim():'';
+  const text=(intro?intro+'\n\n':'')+items.map(({name,lead,lines})=>['**'+name+'**',lead,...lines.map(t=>t.replace(/^- /,'— '))].filter(Boolean).join('\n\n')).join('\n\n');
+  formatted13(h,r,title,text);
+  const body=h.children[h.children.length-1];const opening=intro?Array.from(body.children).slice(0,intro.split(/\n\s*\n/).length):[];body.replaceChildren(...opening);body.classList.add('rd-inventory14');
+  for(const {name,i,lead,lines}of items){
+   const card=wrap('skill14'),head=wrap('heading14',small('0'+(i+1)),node('h3','',name));
+   body.append(card);card.append(head);
+   if(lead)card.append(node('p','rd-lead14',lead));
+   let list;
+   for(const line of lines){
+    if(/^[-—] /.test(line)){
+     if(!list){list=node('ul','rd-services14');card.append(list)}
+     list.append(node('li','',line.slice(2)))
+    }else{list=null;card.append(node('p','',line))}
+   }
+  }
+ })
+}
+function sales14(host,r,text){
+ if(!text)return;
+ const box=wrap('sales14',boxTitle('Что вы получите'));host.append(box);formatted13(box,r,'Что вы получите',text)
 }
 function expertise11(r,g){
  const area=surface(r,g,'',[btn('Я в работе',()=>entry(r)),btn('Мой ответ',()=>openAnswer(r))]);
@@ -860,18 +890,23 @@ function expertise11(r,g){
  };
  const entries=r.blocks.filter(b=>b.group===g);
  if(g==='Компетенции'){
-  pitch12(area,r);
+  area.append(boxTitle('Что я умею'));
   const parts=mine(32).notes.split(/^### /m).filter(x=>x.trim()).map(s=>[s.split('\n')[0],s.slice(s.indexOf('\n')).trim()]);
   const jump=wrap('work-tabs'),show=wrap('chapter11');area.append(jump,show);
   const examples=[[1,5],[2,4],[3,6],[5],[1,2],[],[3,6]];
   function choose(i){
-   for(const [k,b]of Array.from(jump.children).entries())b.setAttribute('aria-pressed',String(k===i));
-   const [title,body]=parts[i];show.replaceChildren(node('h3','',title));text11(show,r,title,body);
+   for(const [k,b]of Array.from(jump.children).entries())b.setAttribute('aria-pressed',String(k===i+1));
+   show.replaceChildren();
+   if(i===parts.length)return pitch12(show,r);
+   catalog14(show,r,parts,i);
+   if(i<0)return;
    const row=wrap('tools');show.append(row);for(const id of examples[i]||[])fromCase(row,id);
    if(i===6)row.append(btn('Палитра и исходники',()=>entry(r,'appearance')));
    if(i===1)row.append(btn('Сценарии воронок',()=>openGroup(r,'Воронки')))
   }
-  parts.forEach(([title],i)=>jump.append(btn(title,()=>choose(i))));choose(0);
+  jump.append(btn('Полная опись',()=>choose(-1)));
+  parts.forEach(([title],i)=>jump.append(btn(title,()=>choose(i))));
+  jump.append(btn('Тексты для знакомства',()=>choose(parts.length)));choose(-1);
   area.append(btn('Скачать все компетенции · TXT',()=>saveText(parts.map(x=>x.join('\n\n')).join('\n\n\n'),'Компетенции')));
   chapters11(area,r,'Как я веду проект',entries.map(x=>[x.title,x.notes]));
   if(cv?.sections)chapters11(area,r,'Опыт из резюме',[1,2,3,9].map(i=>cv.sections[i]));
@@ -913,7 +948,7 @@ function workHome(r){
  const library=wrap('work-sources'),search=query('Поиск по рабочим материалам',find);
  library.append(wrap('work-row',boxTitle('Мои материалы'),search),out);page.append(library);
  const order=['Распаковка','Портфолио','Прайсы','Компетенции','Воронки','Резюме и работа','Моё оформление'];
- const groups=optionsOf(r).filter(g=>!privateGroup(g));
+ const groups=optionsOf(r).filter(g=>g&&!privateGroup(g));
  function find(term){
   out.replaceChildren();
   if(term.trim()){
@@ -928,7 +963,7 @@ function workHome(r){
   }
   const grid=wrap('covers'),more=wrap('work-more');
   const info={
-   'Распаковка':'14 глав, NotiBot, тексты о себе и '+(r.partnership?.groups[2]?.replace(/^К чему мы пришли /,'совместная работа ')||'партнёрства'),
+   'Распаковка':'14 глав, подход к работе и тексты о себе',
    'Портфолио':'Работы, экраны, цифры и полный PDF',
    'Прайсы':'Все версии, состав услуг и сравнение цен',
    'Компетенции':'MiniApp, сайты, боты, GetCourse и ещё три направления',
@@ -944,7 +979,7 @@ function workHome(r){
    if(i<3){ico(item,[3,1,5][i]);grid.append(item)}else more.append(item)
   }
   more.prepend(tile('Посты и самопрезентации','Для знакомства, психологов и соцсетей',()=>entry(r,'profile-posts')));
-  if(list8(r))more.append(tile('Мои тексты и иллюстрации','Поиск по материалам и файлам',()=>entry(r,'depot')));
+  if(list8(r))more.append(tile('Мои иллюстрации','Картинки для представления MiniApp',()=>entry(r,'depot')));
   out.append(grid,more)
  }
  find(search.value);
@@ -965,7 +1000,7 @@ function packView(r,key,group,raw){
  if(chapters.length)menu('Полная распаковка · '+chapters.length,'profile-chapters',full);
  menu('Архитектор NotiBot','profile-architect',arch);
  menu('Тексты о себе','profile-texts',!collaboration&&!full&&!arch);
- if(r.partnership)menu(r.partnership.groups[2],'partnership',collaboration);
+ 
  page.append(bar);
  if(arch){architect11(page,r);return}
  if(full&&!raw){complete11(page,r,chapters);return}
@@ -1410,10 +1445,10 @@ function partner(r,p,raw){
  const s=r.partnership,part=id=>targetBlock(r,'sk-me-x-'+id);
  if(raw&&raw.group===s.groups[1]){
   const match=wrap('pack-text',node('h3','',cleanLine(raw.title)));
-  p.append(match);rich(match,raw.notes);workPart(match,r,match,raw.notes)
+  p.append(match);rich(match,raw.notes);workPart(match,current('sk-me')||r,match,raw.notes)
  }
  const offer=(host,block)=>{
-  const body=wrap('pack-body');host.append(body);rich(body,block.notes);workPart(host,r,body,block.notes)
+  const body=wrap('pack-body');host.append(body);rich(body,block.notes);workPart(host,current('sk-me')||r,body,block.notes)
  };
  const nav=wrap('tools'),lead=wrap('aside');p.append(lead,nav);offer(lead,part('split'));
  function section(title){
@@ -1425,7 +1460,7 @@ function partner(r,p,raw){
  buttons.append(link('Структура проекта · Google Документ ↗',s.link));
  for(const [t,body]of demo.sections||[])intro.append(fold(t,h=>rich(h,body)));
  const games=section('Нетворкинги'),meet=part('meeting');offer(games,meet);
- games.append(fold('Моё предложение целиком',h=>{quoted(h,s.net);workPart(h,r,h,s.net)}));
+ games.append(fold('Моё предложение целиком',h=>{quoted(h,s.net);workPart(h,current('sk-me')||r,h,s.net)}));
  for(const [t,body]of meet.sections||[])games.append(fold(t,h=>rich(h,body)));
  for(const [key,title]of [['roles','Разделение работы'],['money','Цены и открытые вопросы']]){
   const block=part(key),host=section(title);offer(host,block);landing(host,block,r)
@@ -1552,7 +1587,7 @@ function desk(r,k,group){
     if(awards.length)call('Сертификаты',awards.map(x=>x.certificate.issuer).join(' · '),()=>entry(study)).append(certificateSet(awards));
     const art=current(me.visualLibrary);
     if(art?.visual?.bundle)call(art.title,'Мой стиль · рисунки и правила',()=>entry(me,'appearance')).append(bundle('Весь стиль · ZIP',art.visual.bundle,'style.zip'));
-    if(me.partnership)call(me.partnership.groups[2],'Роли, расчёты и демо',()=>entry(me,'partnership'),me.partnership.files[0])
+    const joint=current('sk-combo');if(joint?.partnership)call(joint.partnership.groups[2],'Роли, расчёты и демо',()=>entry(joint,'partnership'),joint.partnership.files[0])
    }
    if(skills.length)call('Скиллы','Все инструкции · '+skills.length,()=>goTo(tag('Навыки'))).append(bundle('Все скиллы · ZIP',skills,'skills.zip'));
    if(groups.includes('Прайсы'))call('Прайсы','Три предложения · полные и краткие',()=>goTo(tag('Прайсы')));
@@ -1793,6 +1828,13 @@ function learningRoom(r,raw,group,via){
 function special(r){
  const k=state.chapter||'',self=r.collectionKind==='identity',art=self?r:current(r.visualLibrary),group=k.startsWith('rd-')?optionsOf(r)[Number(k.slice(3))]:'';
  const me=r.id==='sk-me',book=current('sk-cases'),raw=k.startsWith('read-')?targetBlock(r,k.slice(5)):null;
+ const project=current('sk-combo'),profile=current('sk-me'),owner=project?.partnership?project:profile,part=owner?.partnership;
+ const legacy=me&&((k.startsWith('rd-')&&r.groupSlots?.[Number(k.slice(3))]===null)||(k.startsWith('read-')&&part?.groups.includes(targetBlock(owner,k.slice(5))?.group))||k==='partnership');
+ if(project&&part&&(legacy||r===project&&(k==='partnership'||part.groups.includes(group)))){
+  const page=surface(project,part.groups[2],project.title,[btn('К проекту',()=>entry(project)),btn('К заказчику',()=>go('projects',project.client))]);
+  partner(owner,page,raw||targetBlock(owner,k.slice(5)));
+  loadWork11(page,(h,d)=>chapters11(h,profile||owner,'Совместный оффер · разбор и проект ответа',d.partner));return true
+ }
  if(k==='depot'){depot8(r);return true}
  if(r.id==='sk-study'&&certificatesOf(r).length&&(!k||k==='overview'||k==='library'||raw||group)){learningRoom(r,raw,group);return true}
  if(raw?.ref&&resolve(raw).certificate&&current(raw.ref[0])){learningRoom(current(raw.ref[0]),resolve(raw),'',r);return true}
@@ -2200,7 +2242,7 @@ function content(host,raw,r){
 function openGroup(r,g){
  if(appearanceGroup(g)&&current(r.visualLibrary)?.visual)return entry(r,'appearance');
  if(r.collectionKind==='identity')return entry(current('sk-me')||r,'appearance');
- const groups=[...new Set(r.blocks.map(x=>x.group||'Заметки'))],i=groups.indexOf(g);
+ const groups=optionsOf(r),i=groups.indexOf(g);
  entry(r,i>=0?'rd-'+i:'')
 }
 const textParts=(b,owner)=>b.sections||b.contents?.map(id=>owner?.blocks?.find(v=>v.id===id)).filter(Boolean).map(v=>[v.title,v.notes])||[];
@@ -2435,7 +2477,7 @@ function room(r){
  if(special(r))return;
  document.body.classList.remove('project-open');
  const profile=r.type==='profile',project=r.type==='projects',owner=clients.find(c=>c.id===r.client),el=wrap('page'),article=wrap('paper');
- const groups=[...new Set(r.blocks.map(b=>b.group||'Заметки'))],key=state.chapter||'';
+ const groups=optionsOf(r),key=state.chapter||'';
  const route=k=>entry(r,k),gkey=g=>'rd-'+groups.indexOf(g);
  const crumbs=project?[['Проекты',()=>go('projects')],...(owner?[[owner.title,()=>go('projects',owner.id)]]:[]),[r.title]]:[[labels[r.type],()=>go(r.type)]];
  const controls=[btn('Редактировать',()=>recordForm(r,r.type)),btn('Добавить запись',()=>blockForm(r)),btn(project?'Рабочий стол':profile?'Обо мне':'Все записи',()=>project||profile?entry(r):go(r.type,null,null,'classic'))];
@@ -2448,7 +2490,7 @@ function room(r){
  jump.onchange=()=>route(jump.value);
  const personal=r.id==='sk-me'&&(privateGroup(groups.find(g=>gkey(g)===key))||['diary','personal','life-zip','life-dialogs'].includes(key));nav(personal?'Личное':project?'Все темы':'Обзор',personal?'life':project?'library':'');
  const follow=r.id==='sk-files'?['Резюме','Прайсы','Исходники','Документы проектов','Навыки','Личные документы','Картинки']:r.id==='sk-me'?['Знакомство','Мой мир','Чтение','Семья','Личное','Распаковка · 14 глав','Резюме и работа','Прайсы']:[];
- const menuGroups=[...new Set([...follow.filter(g=>groups.includes(g)),...groups])];
+ const menuGroups=[...new Set([...follow.filter(g=>groups.includes(g)),...groups])].filter(Boolean);
  for(const g of menuGroups)if(!(r.id==='sk-me'&&combinedWork(r,g)&&g!=='Распаковка')&&(project||!['Обзор','Главное'].includes(g))&&(r.id!=='sk-me'||personal===privateGroup(g)))nav(g===r.partnership?.groups[0]?r.partnership.groups[2]:g==='Навыки'?'Навыки · скиллы':g,gkey(g),r.id==='sk-me'&&g==='Распаковка'?'':r.blocks.filter(b=>(b.group||'Заметки')===g).length);
  if(personal&&r.privateDiary)nav('Личный дневник','diary');if(personal&&r.privateArchive)nav('Другие переписки','personal');if(r.id!=='sk-cases')nav('Файлы из ZIP',personal?'life-zip':'zip');
  if(!['sk-files','sk-cases'].includes(r.id))nav(r.id==='sk-design'?'Чаты о дизайне':'Переписки',personal?'life-dialogs':'dialogs');

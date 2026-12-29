@@ -657,3 +657,17 @@ html.drawer-open body.preview-page #sidebar .brand{min-height:48px}
 .rd-page .rd-client13 .rd-gallery{max-width:920px;margin:auto}
 .rd-page .rd-flow12>.rd-work-tabs{margin-top:14px}
 .rd-page .rd-pitch12 .rd-copy13 p:first-child{font:500 19px/1.5 Georgia,serif}
+
+.rd-page .rd-copy13.rd-inventory14{padding:0;border:0;max-width:none;margin-top:20px}
+.rd-page .rd-inventory14>p{max-width:78ch}
+.rd-page .rd-skill14{padding:18px 0 12px;border-top:1px solid var(--pv-border)}
+.rd-page .rd-heading14{display:flex;gap:12px;align-items:center;margin:0 0 12px}
+.rd-page .rd-heading14 h3{margin:0}
+.rd-page .rd-heading14>*:first-child{display:grid;place-items:center;border-radius:50%;background:#284b40;color:#fffbee;flex:0 0 32px;height:32px;font-variant-numeric:tabular-nums}
+.rd-page .rd-skill14 .rd-lead14{padding:12px 16px;border-left:3px solid #b29960;background:var(--pv-soft);border-radius:0 10px 10px 0;font-weight:500}
+.rd-page .rd-inventory14 .rd-services14{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:0 32px;margin:0 0 16px;padding:0}
+.rd-page .rd-services14 li{margin:0 0 0 18px;padding:6px 0;border-bottom:1px solid var(--pv-border);overflow-wrap:anywhere}
+.rd-page .rd-services14 li::marker{color:#987b41}
+.rd-page .rd-sales14{margin:24px 0 10px;border-top:3px double var(--pv-border);padding:18px clamp(12px,2vw,24px);background:var(--pv-soft);border-radius:0 0 14px 14px}
+.rd-page .rd-sales14 .rd-copy13{border:0;padding:0;margin-bottom:0}
+.rd-page .rd-sales14 .rd-tools{margin:12px 0;flex-wrap:wrap}
