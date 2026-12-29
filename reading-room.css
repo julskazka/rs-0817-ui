@@ -753,3 +753,19 @@ html.drawer-open body.preview-page #sidebar .brand{min-height:48px}
 .rd-page .rd-plan21 :is(ul,ol){padding-left:20px;line-height:1.55}
 .rd-page .rd-plan21 li{margin:0 0 8px}
 @container(max-width:430px){.rd-page .rd-line21{grid-template-columns:1fr;gap:6px}.rd-page .rd-line21>strong{justify-self:start}}
+
+/* Project reading and catalogue */
+.rd-guide23:not(:empty),.rd-shelf23{background:var(--pv-surface);color:var(--pv-text);border:1px solid var(--pv-border);border-radius:16px;padding:clamp(15px,2.3vw,27px);min-width:0;overflow-wrap:anywhere}
+.rd-guide23:empty{display:none}
+.rd-guide23 h3,.rd-shelf23 h3{margin:6px 0 12px}
+.rd-guide23 p{margin:7px 0 13px;max-width:84ch}
+.rd-check23{border-inline-start:3px solid var(--pv-border);padding:14px 18px;margin-top:16px;background:var(--pv-soft);border-radius:0 10px 10px 0}
+.rd-shelves23{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.rd-shelf23{background:linear-gradient(150deg,var(--pv-soft),var(--pv-surface) 60%)}
+.rd-shelf23>button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;width:100%;white-space:normal;padding:11px 8px;border:none;border-bottom:1px solid var(--pv-border);border-radius:0;background:transparent;color:var(--pv-text)}
+.rd-shelf23>button:is(:hover,:focus-visible),.rd-guide23 button:is(:hover,:focus-visible){background:var(--pv-primary);color:var(--pv-primary-text)}
+.rd-shelf23>button>*{color:inherit}
+.rd-page .rd-section-picker{min-width:0;max-width:100%;text-overflow:ellipsis}
+.rd-guide23 button,.rd-guide23 a,.rd-catalog .rd-tool-line button{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.rd-school>section{scroll-margin-top:96px}
+@media(max-width:640px){.rd-shelves23{grid-template-columns:1fr}.rd-guide23 .rd-tools{display:grid;grid-template-columns:1fr}.rd-guide23 .rd-tools button{text-align:left}}
