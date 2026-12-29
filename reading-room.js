@@ -327,7 +327,6 @@ function depot8(r){
 }
 function familyShelf8(host,r,chosen,blocks){
  const notes=r.notebooks?.[chosen]||[];
- const add=(label,fill,start=false)=>host.append(fold(label,fill,start));
  const docs=(h,i,seen=[])=>{
   const set=notes[i];if(!set)return;
   const sources=set.sources?.filter(f=>!seen.some(v=>v?.sha&&v.sha===f.sha));
@@ -336,17 +335,38 @@ function familyShelf8(host,r,chosen,blocks){
  };
  if(chosen==='Семья'){
   const shelf=current('sk-mari'),main=targetBlock(r,'sk-me-29'),sheet=targetBlock(r,'sk-me-mari-sheet');
-  const links=wrap('tools');
-  for(const x of [main,sheet&&resolve(sheet)])if(x?.link)links.append(link(x.linkLabel||x.title,x.link));host.append(links);
-  for(const [i,id] of ['sk-me-57','sk-me-53'].entries()){
-   const b=targetBlock(r,id);if(!b)continue;
-   add(b.title,h=>{content(h,b,r);docs(h,i===0?1:0,[b.file])})
+  const tabs=wrap('family20'),panel=wrap('family-pane20');
+  const name=main?.title.split(' · ')[0].replace(/^Библиотека /,'')||'Детское';
+  const groups=[[name,'Библиотека и творчество',3],['Поездки','Маршруты и фотографии',8],['Новый год','Меню, покупки и рецепты',1]];
+  host.append(tabs,panel);
+  function show(n){
+   Array.from(tabs.children).forEach((card,k)=>card.setAttribute('aria-pressed',String(k===n)));
+   panel.replaceChildren();
+   const add=(t,draw)=>panel.append(fold(t,draw));
+   if(n===0){
+    if(main?.link){
+     const shelfCard=wrap('library20'),open=link('Открыть библиотеку '+name+' ↗',main.link);
+     open.classList.add('rd-open20');
+     shelfCard.append(small('Библиотека '+name),node('h3','',main.linkLabel?.replace(/^Открыть /,'')||main.title),
+      node('p','','Здесь собраны книги, авторы и история чтения. В каталоге видно, что уже прочитано и что ещё ждёт своей очереди.'),open);
+     const steps=node('ol');
+     for(const line of ['Введи несколько букв из названия книги или имени автора в поиске.','В каталоге выбери «Прочитано». Чтобы найти книги на будущее, открой «Другие фильтры» и выбери «Не прочитано».'])steps.append(node('li','',line));
+     shelfCard.append(steps);panel.append(shelfCard)
+    }else if(main)content(panel,main,r);
+    const diary=sheet&&resolve(sheet);
+    if(diary?.link)add('Дневник чтения',h=>h.append(link(diary.title,diary.link)));
+    if(shelf?.authorNote)add('Мини-рассказы '+name+' и страницы с правками',h=>{quoted(h,shelf.authorNote);assets8(h,shelf)});
+    for(const k of [2,3])if(notes[k])add(notes[k].title,h=>docs(h,k));
+    for(const b of blocks.filter(x=>!['sk-me-53','sk-me-57',main?.id,sheet?.id].includes(x.id)))add(b.title,h=>content(h,b,r));
+   }else{
+    const b=targetBlock(r,n===1?'sk-me-53':'sk-me-57');
+    if(b){panel.append(node('h3','',b.title));content(panel,b,r)}
+    docs(panel,n-1,[b?.file])
+   }
   }
-  for(const i of [2,3])if(notes[i])add(notes[i].title,h=>docs(h,i));
-  if(shelf?.authorNote)add('Мини-рассказы Мари и страницы с правками',h=>{quoted(h,shelf.authorNote);assets8(h,shelf)});
-  if(main&&shelf)add(main.title,h=>{shelfBooks(h,shelf)},true);
-  else if(main)add(main.title,h=>content(h,main,r),true);
-  for(const b of blocks.filter(x=>!['sk-me-53','sk-me-57',main?.id,sheet?.id].includes(x.id)))add(b.title,h=>content(h,b,r));
+  groups.forEach(([title,caption,art],n)=>{
+   const card=tile(title,caption,()=>show(n),'portal');ico(card,art);tabs.append(card)
+  });show(0)
  }else{
   const order=['sk-me-28','sk-me-broadcast','sk-me-audio327','sk-me-61'];
   const rank=b=>order.includes(b.id)?order.indexOf(b.id):order.length;
@@ -413,10 +433,7 @@ function familyShelf8(host,r,chosen,blocks){
   }
   if(items.length)show(items[0])
  }
- function shelfBooks(h,library){
-  const reading=library.blocks.filter(v=>v.group==='Чтение'&&!v.link);
-  shelf(h,reading,library)
- }
+
 }
 
 function workspaceView(r,key){
