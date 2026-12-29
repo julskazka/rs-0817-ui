@@ -698,3 +698,7 @@ html.drawer-open body.preview-page #sidebar .brand{min-height:48px}
 .rd-my-pack .rd-turn15{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-top:14px;border-top:1px solid var(--pv-border);padding-top:12px}
 .rd-page .rd-my-pack .rd-turn15 .rd-btn{border:0}
 .rd-page .rd-my-pack .rd-edition11>.rd-chapters11>.rd-sub[open]>summary,.rd-page .rd-my-pack .rd-work-row>.rd-section-picker{border-radius:8px;background:var(--pv-soft);color:var(--pv-text)}
+
+.rd-page .rd-my-pack .rd-switch16{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:10px 14px;margin:14px 0 0;background:var(--pv-soft);border-radius:10px;color:var(--pv-text);font-weight:600}
+.rd-page .rd-my-pack .rd-switch16>.rd-section-picker{flex:1 1 280px;min-width:0;max-width:100%;width:auto;text-overflow:ellipsis;cursor:pointer}
+.rd-page .rd-my-pack .rd-switch16+.rd-book15{margin-top:6px}

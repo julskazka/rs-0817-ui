@@ -945,9 +945,14 @@ function complete11(page,r,chapters){
   chapters.forEach((b,i)=>grid.append(btn(b.title,()=>{index.open=false;jump(i)})))
  });
  index.classList.add('rd-indexfold15');
+ const quick=picker('Перейти к разделу',[['','Выбрать раздел · '+chapters.length],...chapters.map((b,i)=>[String(i),b.title])],'',v=>{
+  if(v==='')return;
+  index.open=false;quick.value='';jump(Number(v))
+ });
+ const switcher=node('label','rd-switch16');switcher.append(node('span','','Перейти к разделу'),quick);
  const doc=chapters.map(x=>x.title+'\n\n'+asPlain(x.notes)).join('\n\n\n');
  tools.append(btn('Читать подряд',()=>{for(const d of body.children)d.open=true}),btn('Свернуть главы',()=>{for(const d of body.children)d.open=false;index.open=false}),btn('Скачать все главы · TXT',()=>saveText(doc,'Моя распаковка')));
- page.append(index,tools,small('Рабочая версия. Цифры и планы стоит сверить перед отправкой.'),body);
+ page.append(index,tools,small('Рабочая версия. Цифры и планы стоит сверить перед отправкой.'),switcher,body);
  for(const [i,b]of chapters.entries()){
   const d=fold(title(b),h=>{
    const prose=wrap('pack-body');h.append(prose);prose15(prose,b.notes);
