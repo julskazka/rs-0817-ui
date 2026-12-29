@@ -549,7 +549,7 @@ function index23(host,groups,all,go,r){
  const buckets=(files?['Отправить заказчику','Мой стиль','Скиллы и разработка','Шаблоны и воронки']:['Отправить заказчику','Проекты и заказчики','Скиллы и разработка','Дизайн и шаблоны']).map(t=>wrap('shelf23',node('h3','',t)));
  for(const g of groups){
   const i=files?(/прайс|резюме|сертификат|портфолио/i.test(g)?0:g==='Фирменный стиль'?1:/навыки|сборк|zip/i.test(g)?2:3):/прайс|резюме|сертификат|портфолио|воронки/i.test(g)?0:/проект|общие материалы|аналитика|совместная/i.test(g)?1:/навыки|сборк|инструкции|zip|исходники|инструмент/i.test(g)?2:3;
-  const b=btn(files&&g==='Сборка и код'?nbTitle29:r?.catalogLabels?.[g]||taskGroup(g),()=>go(g));b.append(small(String(all.filter(x=>x.group===g).length)));buckets[i].append(b)
+  const b=btn(files&&g==='Сборка и код'?nbTitle29:r?.catalogLabels?.[g]||taskGroup(g),()=>go(g));b.append(small(g==='Навыки'?'По задаче':String(all.filter(x=>x.group===g).length)));buckets[i].append(b)
  }
  for(const b of buckets)if(b.children.length>1)cols.append(b)
 }
@@ -2008,6 +2008,56 @@ function nbRoom29(r,k){
  load()
 }
 
+function skills30(out,r,rows,skills,skillFiles,packages){
+ const groups=[
+ ['Посадочная страница','Собрать страницу, которая ведёт к заявке','Описание продукта, аудиторию, цену, примеры и целевое действие.','Собери структуру посадочной и напиши текст каждого экрана. Покажи, куда ведёт каждая кнопка. Сначала согласуй со мной логику страницы.',[22,26]],
+ ['Интерактивный подарок','Придумать тест, игру или полезную диагностику','Тему, пример запроса клиента и услугу, которую хочешь предложить после результата.','Предложи три механики лид-магнита. Для каждой покажи действия человека, полезный результат и естественный переход к моей услуге.',[28]],
+ ['Фирменный стиль','Оформить страницу и иллюстрации в своём стиле','Референсы, исходные изображения и текст для оформления.','Изучи правила стиля и образцы. Предложи композицию, палитру и оформление одного экрана. Сохрани характер персонажа и используй мои материалы.',[25,'asset-sk-brand-mascot',30]],
+ ['Сайт или мини-приложение','Спроектировать с нуля, доработать или опубликовать','Идею, действия пользователя и желаемый результат. Для доработки приложи текущие файлы проекта.','Сначала опиши путь пользователя, экраны и переходы. Отдельно перечисли, что нужно для сборки и проверки. Если проект уже есть, сохрани его рабочие функции.',[80008,80017,80026,80020,80027,80033,80006,31,80018]],
+ ['Подключение к NotiBot','Связать готовую страницу с ботом, формой или товаром','Папку сайта, реальные ссылки и схему формы, если она нужна. Для подключения кода открой комплект NotiBot.','Проверь, как страница уже связана с NotiBot. Сохрани дизайн и действующие переходы. Покажи, каких данных не хватает. Не подключай второй мост.',[80005,24,23,80007,80000,80001]],
+ ['Функция с ИИ','Например, выдать разбор по ответам анкеты','Пример обезличенных ответов, желаемый результат и описание текущего проекта. Ключи доступа не прикладывай.','Спроектируй обработку данных через ИИ. Покажи, какие поля нужны, где выполняется запрос и что увидит человек при ошибке. Предусмотри лимит расходов и хранение ключей на сервере.',[80031,80016,80002,80004,80029,80030,80032]]
+ ];
+ const tips={26:'Усилить акценты на странице',30:'Подобрать декоративные элементы','asset-sk-brand-mascot':'Нарисовать персонажа',80017:'Перейти от идеи к HTML',80026:'Внести правки в готовый сайт',80020:'Добавить панель снизу экрана',80027:'Оформить списки с иконками',80033:'Добавить экран или функцию',80006:'Проверить проект перед сдачей',31:'Передать проект в GitHub',80018:'Выбрать способ публикации',24:'Выдать результат по ответам',23:'Оформить тёмную тему',80007:'Подключить бота в составе конструктора',80000:'Настроить приглашения друзей',80001:'Связать товары и оплату',80016:'Обработать ответы квиза',80002:'Ограничить расходы',80004:'Выбрать и подключить провайдера',80029:'Подключить Hydra AI',80030:'Защитить серверную интеграцию',80032:'Обновить серверную часть'};
+ const ids=['22','23','24','25','26','28','30','31','asset-sk-brand-mascot'],bankIds=['12','13','14','15','16','18','20','21','mascot'];
+ function find(v){const key=String(v),suffix=Number(v)>8000?'kit'+key:r.routesForTools?bankIds[ids.indexOf(key)]:key;return rows.find(x=>x.id===r.id+'-'+suffix)}
+ const pane=wrap('skills30');out.append(pane);
+ const choices=groups.map(g=>g[4].map(find).filter(Boolean));
+ function file(h,b){
+  const f=resolve(b).file,row=wrap('tools',btn('Читать инструкцию',()=>gotoBlock(r,b)));
+  if(f)media(row,f,'Скачать '+extName(f));
+  h.append(node('h3','',b.title),row);
+  const other=variants8(r,b);
+  if(other.length)h.append(fold('Другие версии и модули · '+other.length,v=>{for(const x of other){const line=wrap('tools',btn(x.title,()=>gotoBlock(r,x))),a=resolve(x);if(a.file)media(line,a.file,'Скачать '+extName(a.file));v.append(line)}}))
+ }
+ function open(i){
+  const [title,caption,need,cmd,keys]=groups[i],items=choices[i],main=items[0],note=small('');
+  const nav=wrap('tools',btn('← Все задачи',home),picker('Сменить задачу',groups.map((g,n)=>[String(n),g[0]]),String(i),x=>open(+x)));
+  const hero=wrap('intro29',small('С чего начать'),boxTitle(title),desc(caption));ico(hero,i);
+  const first=wrap('first30');pane.replaceChildren(nav,hero,first);
+  if(!main)return;
+  file(first,main);
+  first.append(node('strong','','Что приложить к инструкции'),desc(need),node('strong','','Сообщение для нового чата'),desc(cmd),wrap('tools',btn('Копировать сообщение',()=>copyWork(cmd,note)),note));
+  if(i===4)first.append(btn('Открыть комплект с кодом NotiBot',()=>entry(current('sk-files'),'bank-notibot')));
+  if(i===2&&current('sk-me'))first.append(btn('Открыть весь стиль',()=>entry(current('sk-me'),'appearance')));
+  if(items.length>1){
+   const extra=wrap('nested');pane.append(extra);
+   extra.append(fold('Если нужна отдельная функция · '+(items.length-1),h=>{
+    for(const key of keys.slice(1)){const x=find(key);if(x&&x!==main)h.append(fold(tips[key]||x.title,v=>file(v,x)))}
+   }))
+  }
+ }
+ function home(){
+  const grid=wrap('covers');pane.replaceChildren(boxTitle('Что хочешь сделать?'),desc('Выбери задачу. Внутри — первая инструкция, список материалов и готовое сообщение для нового чата.'),grid);
+  groups.forEach(([title,caption],i)=>{if(!choices[i].length)return;const card=tile(title,caption,()=>open(i),'cover');ico(card,[0,1,8,3,4,5][i]);grid.append(card)});
+  const others=rows.filter(x=>!choices.flat().includes(x));
+  if(others.length)pane.append(fold('Другие инструкции',h=>others.forEach(x=>file(h,x))));
+  pane.append(fold('Открыть скиллы в ChatGPT',h=>linkedSkills8(h)),fold('Скачать все скиллы · ZIP',h=>{
+   h.append(desc('Для одной задачи достаточно выбранной инструкции. Здесь можно забрать всю библиотеку или открыть готовые комплекты с кодом.'),wrap('tools',bundle('Основные файлы · '+skills.length,skills,'skills.zip'),bundle('С версиями и модулями · '+skillFiles.length,skillFiles,'skills-versions.zip'),btn('Комплекты с кодом',packages)))
+  }))
+ }
+ home()
+}
+
 function desk(r,k,group){
  if(r.id==='sk-files'&&['bank-notibot','bank-referral','bank-handbook'].includes(k))return nbRoom29(r,k);
  const bank=!!r.routesForTools,source=r.blocks.filter(b=>b.group!=='Главное');
@@ -2031,7 +2081,7 @@ function desk(r,k,group){
  const bucket=(t,label)=>[t,label];
  const tabs=[bucket(home,bank?'По задаче':'Часто нужно'),...(!bank&&index8()?[['projects','По проектам']]:[]),['all',bank?'Все материалы':'Все файлы'],...(
  bank?['Решения','Навыки','Шаблоны','Воронки','Сборка и код']:['Навыки','Прайсы','Сертификаты','Рабочие шаблоны','Комплекты ZIP']
- ).filter(g=>groups.includes(g)).map(g=>[tag(g),label28(g)+' · '+all.filter(x=>x.group===g).length]),...(bank?[['packages','Комплекты ZIP'],['chats','По переписке']]:[])];
+ ).filter(g=>groups.includes(g)).map(g=>[tag(g),g==='Навыки'?'Скиллы':label28(g)+' · '+all.filter(x=>x.group===g).length]),...(bank?[['packages','Комплекты ZIP'],['chats','По переписке']]:[])];
  for(const [key,name]of tabs){const b=btn(name,()=>goTo(key));b.setAttribute('aria-pressed',String(active===key||active.startsWith('task-')&&key==='tasks'));tabbar.append(b)}
  const filters=wrap('tools'),fmt=b=>nbRow(b)?'ZIP':extName(resolve(b).file);
  const src=b=>resolve(b).collection||current(b.ref?.[0])?.title||current(resolve(b).target)?.title||'Без привязки';
@@ -2039,7 +2089,8 @@ function desk(r,k,group){
  let format='',origin='',category='',toolCorpus=null;
  filters.append(picker('Категория',[['','Все категории'],...groups.map(g=>[g,label28(g)])],'',x=>{category=x;run()}),picker('Формат',[['','Все форматы'],...vals(fmt)],'',x=>{format=x;run()}),picker('Проект или комплект',[['','Все проекты и комплекты'],...vals(src)],'',x=>{origin=x;run()}));
  if(index8()&&(!bank||list8(r)))tabbar.append(btn(bank?'Приёмы и документы':'Поиск по всем вложениям',()=>entry(r,'depot')));
- panel.append(tabbar,wrap('tools',q),filters,controls,out);
+ const inSkills=active===tag('Навыки');if(inSkills){q.placeholder='Найти скилл или версию по названию';q.setAttribute('aria-label',q.placeholder)}
+ panel.append(tabbar,wrap('tools',q));if(!inSkills)panel.append(filters);panel.append(controls,out);
  function cards(host,items){
   const list=wrap('tool-list');host.append(list);
   for(const [idx,x]of items.entries()){
@@ -2065,16 +2116,17 @@ function desk(r,k,group){
   }
   if(filter){
    const hits23=full.filter(x=>{
+    if(inSkills&&x.group!=='Навыки')return false;
     const b=resolve(x);
     return (!category||category===x.group)&&(!format||fmt(x)===format)&&(!origin||src(x)===origin)&&(!term||matches([x.title,label28(x.group),nbRow(x)?'SDK рефералы приглашения друзья промпт формы платежи справочник notibot-bridge.js notibot-integration.js notibot-referral.js REFERRAL-GUIDE.md SDK-reference.md':'',b.title,b.notes,b.kind,b.source,src(x),b.file?.name,b.application?.join(' '),b.recipe,b.sections?.flat().join(' '),b.pages?.map(p=>p.text).join(' '),toolCorpus?.[b.id]?.flat().join(' ')].join(' '),term))
    });
    const found=[...new Set(hits23.map(x=>targetBlock(r,family8(r,x))))].filter(Boolean);
    const versions23=hits23.filter(x=>r.skillFamilies?.[x.id]);
    if(versions23.length)out.append(fold('Совпадения в других версиях · '+versions23.length,h=>cards(h,versions23)));
-   controls.append(small('Во всём разделе · '+found.length),btn('Сбросить поиск и фильтры',()=>{q.value=state.query=format=origin=category='';for(const s of filters.children)s.value='';run()}));
+   controls.append(small((inSkills?'Найдено скиллов · ':'Во всём разделе · ')+found.length),btn('Сбросить поиск и фильтры',()=>{q.value=state.query=format=origin=category='';for(const s of filters.children)s.value='';run()}));
    if(!found.length)out.append(desc('По этим фильтрам материалов нет.'));
-   if(!bank&&term&&index8())out.append(fold('Искать также во всех вложениях',h=>searchExtras8(h,r,term,true)));
-   cards(out,found);if(term&&!format&&!origin){if(!category||category==='Навыки')linkedSkills8(out,term);if(bank&&!category)searchExtras8(out,r,term)}return
+   if(!inSkills&&!bank&&term&&index8())out.append(fold('Искать также во всех вложениях',h=>searchExtras8(h,r,term,true)));
+   cards(out,found);if(term&&!format&&!origin){if(!category||category==='Навыки')linkedSkills8(out,term);if(!inSkills&&bank&&!category)searchExtras8(out,r,term)}return
   }
   if(active==='projects'&&!bank)return projectFiles23(out,r,all,cards);
   if(active==='tasks'&&bank){
@@ -2129,7 +2181,7 @@ function desk(r,k,group){
     if(art?.visual?.bundle)call(art.title,'Мой стиль · рисунки и правила',()=>entry(me,'appearance')).append(bundle('Весь стиль · ZIP',art.visual.bundle,'style.zip'));
     const joint=current('sk-combo');if(joint?.partnership)call(joint.partnership.groups[2],'Роли, расчёты и демо',()=>entry(joint,'partnership'),joint.partnership.files[0])
    }
-   if(skills.length)call('Скиллы','Все инструкции · '+skills.length,()=>goTo(tag('Навыки'))).append(bundle('Все скиллы · ZIP',skills,'skills.zip'));
+   if(skills.length)call('Скиллы','Выбрать инструкцию по задаче',()=>goTo(tag('Навыки')));
    if(groups.includes('Прайсы'))call('Прайсы','Три предложения · полные и краткие',()=>goTo(tag('Прайсы')));
    call(nbTitle29,'Подключение, приглашения и справочник',()=>goTo('notibot')).append(nbDownload29(3,'Скачать весь комплект · ZIP'));
    home24.append(boxTitle('Все разделы'));index23(home24,groups,all,g=>goTo(tag(g)),r);return
@@ -2143,12 +2195,7 @@ function desk(r,k,group){
   }
   if(g==='Прайсы'&&priceView(out,rows))return;
   if(g==='Навыки'&&skills.length){
-   controls.append(bundle('Скачать все скиллы · ZIP',skills,'skills.zip'));if(skillFiles.length>skills.length)controls.append(bundle('Включая другие версии · '+skillFiles.length+' файлов',skillFiles,'skills-versions.zip'));
-   out.append(wrap('aside',desc('По одной инструкции на задачу. В карточке можно прочитать её, скопировать и посмотреть другие версии. Для установки с зависимостями открой комплект.'),btn('К комплектам ZIP',()=>goTo(bank?'packages':tag('Комплекты ZIP')))));
-   const collections=[...new Set(rows.map(src))],jump=wrap('tools');out.append(jump);
-   for(const title of collections){
-    const items=rows.filter(x=>src(x)===title),h=wrap('cv-section',node('h3','',title));jump.append(btn(title+' · '+items.length,()=>h.scrollIntoView({block:'start'})));out.append(h);cards(h,items)
-   }linkedSkills8(out);return
+   controls.replaceChildren();skills30(out,r,rows,skills,skillFiles,()=>goTo(bank?'packages':tag('Комплекты ZIP')));return
   }
   if(!g&&rows.length>15){
    index23(out,groups,all,name=>goTo(tag(name)),r);
