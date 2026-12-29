@@ -607,3 +607,21 @@ html.drawer-open body.preview-page #sidebar .brand{min-height:48px}
  .rd-page .rd-work-files-prices{padding-top:12px;border-top:1px solid var(--pv-border)}
 }
 @media(max-width:720px){.rd-page .rd-work-center,.rd-page .rd-work-index>.rd-covers{grid-template-columns:minmax(0,1fr)}}
+
+/* Keep the foreground and the surface together across all themes. */
+.rd-page.rd-working .rd-work-more .rd-btn.bk-topic:is(:hover,:focus-visible,:active){background:#173b35;color:#fff9e9;border-color:#c3a478}
+.rd-page.rd-working .rd-work-more .rd-btn.bk-topic:is(:hover,:focus-visible,:active) :is(strong,span,small,.bk-desc){color:#fff9e9;opacity:1}
+.rd-page.rd-working .rd-work-more .rd-btn.bk-topic:is(:hover,:focus-visible,:active) .bk-arrow{background:#f5e5be;color:#173b35}
+.rd-page .rd-chapter11{padding:16px 0;margin:10px 0;border-bottom:1px solid var(--pv-border)}
+.rd-page .rd-chapters11>.rd-sub{scroll-margin-top:94px}
+.rd-page .rd-chapters11>.rd-sub>summary{padding:16px 10px;font:600 17px/1.36 Georgia,serif}
+.rd-page .rd-chapters11>.rd-sub[open]>summary{background:var(--pv-soft);border-left:3px solid var(--pv-border);color:var(--pv-text)}
+.rd-page .rd-chapters11 .rd-inside{padding:14px 8px}
+.rd-page .rd-chapters11 .rd-pack-body p,.rd-page .rd-chapter11 .rd-pack-body p{max-width:84ch;overflow-wrap:anywhere}
+.rd-page .rd-chapter11 h4{margin:16px 0 4px}
+.rd-page .rd-chapter11 .rd-tools,.rd-page .rd-edition11>.rd-tools,.rd-page .rd-my-pack>.rd-tools{margin:12px 0}
+.rd-page .rd-edition11:empty{display:none}
+.rd-page .rd-work-controls{display:grid;gap:7px}
+.rd-page .rd-work-tabs .rd-btn{flex:1 1 auto}
+.rd-page .rd-work-studio .rd-work-text{min-height:210px;max-height:42vh}
+.rd-page .rd-my-pack .rd-section-picker{position:static}
