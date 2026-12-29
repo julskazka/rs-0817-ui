@@ -630,6 +630,7 @@ function workReply(page,r){
  paint();
  loadWork11(studio,(host,data)=>{
   const add=(arr,pairs,prefix)=>pairs.forEach(([label,body],i)=>arr.push([prefix+i,label,body]));
+  if(data.intro)add(choices[0][2],[['Что я умею · для знакомства',asPlain(data.intro)]],'hello13-');
   if(data.pitch)add(choices[0][2],data.pitch.map(([t,s])=>['Самопрезентация · '+t,s]),'pitch-');
   add(choices[0][2],data.replies.slice(0,2),'intro11-');
   add(choices[0][2],data.position.slice(1),'position11-');
@@ -669,38 +670,108 @@ function pitch12(area,r){
  loadWork11(area,(h,d)=>{
   if(!d.pitch)return;
   const row=wrap('tools'),out=wrap('pitch12');
-  h.append(row,out);
+  const pitches=d.intro?[['Для первого знакомства',d.intro],...d.pitch]:d.pitch;
+  h.append(boxTitle('Что я умею'),row,out);
   function paint(i){
-   const [title,text]=d.pitch[i];out.replaceChildren();
+   const [title,text]=pitches[i];out.replaceChildren();
    Array.from(row.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
-   const body=wrap('pitch-body');
-   for(const [j,p] of text.split('\n\n').entries())body.append(node('p',!j?'pitch-start':p.includes('🪄')?'pitch-magic':'',p));
-   out.append(body);workPart(out,r,body,text,{title});
+   formatted13(out,r,title,text);
   }
-  d.pitch.forEach(([label],i)=>row.append(btn(label,()=>paint(i))));paint(0);
-  h.append(boxTitle('Что я умею'))
+  pitches.forEach(([label],i)=>row.append(btn(label,()=>paint(i))));paint(0);
+  h.append(btn('Посты и самопрезентации',()=>entry(r,'profile-posts')),boxTitle('По направлениям'))
  })
 }
+function formatted13(host,r,title,text){
+ const body=wrap('copy13'),note=small(''),tools=wrap('tools');let list=null;
+ function inline(t){
+  const escaped=t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return escaped.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')
+ }
+ let html='';
+ for(const part of text.trim().split(/\n\s*\n/)){
+  const bullet=/^— /.test(part);
+  if(bullet&&!list){list=node('ul');body.append(list);html+='<ul>'}
+  if(!bullet&&list){html+='</ul>';list=null}
+  const tag=bullet?'li':'p',v=part.replace(/^— /,''),row=node(tag);
+  html+='<'+tag+'>'+inline(v)+'</'+tag+'>';
+  v.split('**').forEach((t,i)=>{if(t)row.append(node(i%2?'strong':'span','',t))});
+  (list||body).append(row)
+ }
+ if(list)html+='</ul>';
+ const plain=asPlain(text);
+ const copy=btn('Копировать с оформлением',async()=>{
+  try{
+   await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([plain],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]);sayWork(note,'Скопировано с оформлением')
+  }catch{
+   try{
+    const selection=window.getSelection(),range=document.createRange();range.selectNodeContents(body);selection.removeAllRanges();selection.addRange(range);
+    if(document.execCommand('copy')){sayWork(note,'Скопировано');selection.removeAllRanges()}else sayWork(note,'Текст выделен. Скопируй вручную.')
+   }catch{sayWork(note,'Разреши доступ к буферу или выдели текст вручную.')}
+  }
+ });
+ copy.classList.add('bk-primary');tools.append(copy,btn('Обычный текст',()=>copyWork(plain,note)),btn('В ответ',()=>{addWork(r,plain,note);note.append(btn('Открыть ответ',()=>openAnswer(r)))}),btn('Скачать MD',()=>saveBlob(new Blob([text],{type:'text/markdown;charset=utf-8'}),title+'.md')));
+ host.append(tools,note,body)
+}
+function posts13(r){
+ const p=surface(r,'Посты и самопрезентации','',[btn('Я в работе',()=>entry(r)),btn('Мой ответ',()=>openAnswer(r))]);
+ loadWork11(p,(h,d)=>{
+  const posts=[['Пост о работе с психологами',d.post],['Первое знакомство',d.intro],...d.pitch,...d.position.slice(1)];
+  const list=wrap('work-tabs'),display=wrap('post13');h.append(list,display);
+  function show(i){
+   const [t,v]=posts[i];Array.from(list.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+   display.replaceChildren(boxTitle(t),small(i===0?'Из переписки · 9 октября 2026':i<4?'Вариант для знакомства':'Из распаковки NotiBot'));
+   formatted13(display,r,t,v)
+  }
+  posts.forEach(([t],i)=>list.append(btn(t,()=>show(i))));show(0)
+ })
+}
+async function projectPDF13(source,meta){
+ const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+ const parts=[],cache=new Map(),size=555000;
+ for(const item of meta.parts){
+  if(typeof item==='string'){parts.push(decode(item));continue}
+  let [at,len]=item;
+  if(!Number.isInteger(at)||!Number.isInteger(len)||at<0||len<0||at+len>source.size)throw Error('range');
+  while(len){
+   const i=Math.floor(at/size),start=at%size,take=Math.min(len,size-start),path=source.paths[i];
+   if(!/^materials\/sk-media\/f\d+-\d+\.txt$/.test(path))throw Error('path');
+   if(!cache.has(i))cache.set(i,decode(await sync.readText(path)));
+   parts.push(cache.get(i).subarray(start,start+take));at+=take;len-=take
+  }
+ }
+ const pdf=new Blob(parts,{type:'application/pdf'});
+ if(pdf.size!==meta.size||Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await pdf.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('')!==meta.sha)throw Error('pdf');
+ return pdf
+}
+function clientExamples13(out,r,d){
+ const book=current('sk-cases'),cases=book.blocks.filter(b=>d.pdf?.[b.id]),tabs=wrap('work-tabs'),show=wrap('client13');
+ out.append(boxTitle('Что отправить заказчику'),tabs,show);
+ function view(i){
+  Array.from(tabs.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+  const b=cases[i],meta=d.pdf[b.id],msg=d.messages[Number(b.id.split('-').pop())-1],notice=small('');
+  const download=btn('Скачать кейс · PDF',async()=>{
+   download.disabled=true;sayWork(notice,'Готовлю PDF…');
+   try{const pdf=await projectPDF13(book.portfolio,meta);if(download.isConnected){saveBlob(pdf,b.title+'.pdf');sayWork(notice,'PDF готов')}}
+   catch{sayWork(notice,'Не удалось собрать PDF. Повтори загрузку или скачай экраны ниже.')}finally{download.disabled=false}
+  });download.classList.add('bk-primary');
+  show.replaceChildren(node('h3','',b.title),small('Сообщение к файлу'),node('p','',msg),wrap('tools',download,btn('Скопировать сообщение',()=>copyWork(msg,notice)),btn('В ответ',()=>addWork(r,msg,notice)),btn('Открыть кейс',()=>gotoBlock(book,b))),notice);
+  gallery(show,b)
+ }
+ const labels=['Игра с картами','Карта цен','Воркшоп','Telegram и MAX','Распродажа','Премия'];
+ cases.forEach((b,i)=>tabs.append(btn(labels[Number(b.id.split('-').pop())-1],()=>view(i))));
+ if(cases.length)view(0);
+ const all=wrap('tools');media(all,book.portfolio,'Скачать все кейсы · PDF');out.append(all)
+}
+
 function flow12(area,r,entries,fromCase){
  loadWork11(area,(h,d)=>{
   const bar=wrap('work-tabs'),out=wrap('flow12');
   h.append(bar,out);
-  const titles=['Моя воронка','Примеры для клиентов','ТЗ и материалы'];
+  const titles=['Моя воронка','Примеры для клиентов','Сценарии по задачам'];
   function paint(i){
    out.replaceChildren();Array.from(bar.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
    if(i===0)return demo12(out,r,d.spec);
-   if(i===2){
-    const bank=current('sk-solution');
-    out.append(boxTitle('Как собрать эту воронку в NotiBot'));
-    for(const id of ['sk-solution-kit5565','sk-solution-vk-diagram']){
-     const b=bank&&targetBlock(bank,id);
-     if(b?.file&&id.endsWith('5565'))media(out,b.file,'Скачать полное ТЗ · MD');
-     else if(b)out.append(btn(b.title,()=>gotoBlock(bank,b)))
-    }
-    chapters11(out,r,'Тексты экранов, оформление и настройки',d.spec);
-    chapters11(out,r,'Выбор механики',entries.map(x=>[x.title,x.notes]));
-    out.append(fold('Редактировать мои записи',v=>entries.forEach(b=>v.append(btn(b.title,()=>blockForm(r,b))))));return
-   }
+   if(i===1)return clientExamples13(out,r,d);
    const select=wrap('tools'),body=wrap('scenario12');
    out.append(boxTitle('Что должен сделать клиент?'),select,body);
    function show(j){
@@ -717,6 +788,16 @@ function flow12(area,r,entries,fromCase){
    ['Записаться','Прийти на эфир','Пройти игру','Добавить цену','Купить продукт'].forEach((t,j)=>select.append(btn(t,()=>show(j))));show(0)
   }
   titles.forEach((t,i)=>bar.append(btn(t,()=>paint(i))));paint(0)
+  h.append(fold('Для сборки моей воронки · исходники',v=>{
+   const bank=current('sk-solution');
+   v.append(node('p','','Документ для разработчика. Внутри оформление, тексты десяти экранов, переходы по ответам, поля формы и адаптация под телефон.'));
+   const spec=bank&&targetBlock(bank,'sk-solution-kit5565');
+   if(spec?.file)media(v,spec.file,'Скачать задание для NotiBot · MD');
+   v.append(fold('Читать задание по разделам',x=>chapters11(x,r,'Сборка MiniApp',d.spec)));
+   const vk=bank&&targetBlock(bank,'sk-solution-vk-diagram');
+   if(vk)v.append(node('p','','Для работы во ВКонтакте есть отдельная схема переходов между сообщениями.'),btn('Схема воронок ВК',()=>gotoBlock(bank,vk)));
+   v.append(fold('Мои заметки по выбору механики',x=>entries.forEach(b=>x.append(fold(b.title,y=>content(y,b,r))))))
+  }))
  })
 }
 function demo12(host,r,sections){
@@ -851,7 +932,7 @@ function workHome(r){
    'Портфолио':'Работы, экраны, цифры и полный PDF',
    'Прайсы':'Все версии, состав услуг и сравнение цен',
    'Компетенции':'MiniApp, сайты, боты, GetCourse и ещё три направления',
-   'Воронки':'Пять сценариев, экраны и переходы',
+   'Воронки':'Моя воронка, шесть кейсов и сценарии',
    'Резюме и работа':'Опыт работы, условия и сертификаты',
    'Моё оформление':'Иллюстрации, палитра и файлы стиля'
   };
@@ -862,6 +943,7 @@ function workHome(r){
    const item=tile(name,info[g]||r.blocks.find(x=>x.group===g)?.title,()=>g==='Распаковка'?openGroup(r,'Распаковка'):openGroup(r,g),i<3?'cover':'topic');
    if(i<3){ico(item,[3,1,5][i]);grid.append(item)}else more.append(item)
   }
+  more.prepend(tile('Посты и самопрезентации','Для знакомства, психологов и соцсетей',()=>entry(r,'profile-posts')));
   if(list8(r))more.append(tile('Мои тексты и иллюстрации','Поиск по материалам и файлам',()=>entry(r,'depot')));
   out.append(grid,more)
  }
@@ -1720,6 +1802,7 @@ function special(r){
   portfolio(r,book);return true
  }
  if(me&&['Компетенции','Воронки'].includes(group)){expertise11(r,group);return true}
+ if(me&&k==='profile-posts'){posts13(r);return true}
  if(me&&(k==='profile-architect'||k==='profile-texts'||k==='profile-chapters'||k==='partnership'&&r.partnership||combinedWork(r,group)||combinedWork(r,raw?.group))){
   packView(r,k,group,raw);return true
  }
@@ -2470,7 +2553,7 @@ detail=function(r){
  if(r.archived&&r.type==='projects'&&Array.isArray(r.blocks)&&list8(r)&&(!state.chapter||/^(?:read-|rd-|depot|library|overview|path)/.test(state.chapter)))return room(r);
  if(!enabled(r)&&!(r.type==='projects'&&!r.archived&&current('sk-design')))return oldDetail(r);
  if(!Array.isArray(r.blocks))return oldDetail(r);
- if(!state.chapter||/^(rd-|read-|journal-|bank-)/.test(state.chapter)||['profile-architect','profile-texts','profile-chapters','depot','resume','portfolio','partnership','appearance','books-log','life','life-zip','life-dialogs','diary','dialogs','zip','personal','library','path','overview'].includes(state.chapter))return room(r);
+ if(!state.chapter||/^(rd-|read-|journal-|bank-)/.test(state.chapter)||['profile-posts','profile-architect','profile-texts','profile-chapters','depot','resume','portfolio','partnership','appearance','books-log','life','life-zip','life-dialogs','diary','dialogs','zip','personal','library','path','overview'].includes(state.chapter))return room(r);
  if(r.type==='projects')return toolsPage(r);
  oldDetail(r);root.prepend(btn('← Вернуться к материалам',()=>entry(r)))
 };

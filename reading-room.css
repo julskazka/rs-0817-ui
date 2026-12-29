@@ -646,3 +646,14 @@ html.drawer-open body.preview-page #sidebar .brand{min-height:48px}
 .rd-page .rd-pitch-body .pitch-magic{padding:14px 20px;background:var(--pv-soft);border-left:3px solid var(--pv-border)}
 .rd-page .rd-pitch12{border-bottom:1px solid var(--pv-border);padding-bottom:20px}
 @container(max-width:580px){.rd-page .rd-bio-line{grid-template-columns:1fr;gap:5px}.rd-page .rd-map12{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.rd-page .rd-copy13{max-width:78ch;margin:15px 0 20px;padding:0 0 0 clamp(12px,2vw,22px);border-left:2px solid var(--pv-border)}
+.rd-page .rd-copy13 p,.rd-page .rd-copy13 li{white-space:pre-wrap;margin:0 0 13px;line-height:1.62;max-width:none}
+.rd-page .rd-copy13 ul{padding-inline-start:22px}
+.rd-page .rd-copy13 li::marker{color:var(--pv-muted)}
+.rd-page .rd-post13,.rd-page .rd-client13{padding:18px 0}
+.rd-page .rd-post13 .rd-tools,.rd-page .rd-pitch12 .rd-tools,.rd-page .rd-client13 .rd-tools{margin:14px 0}
+.rd-page .rd-client13>p{padding:15px 19px;background:var(--pv-soft);border-radius:12px;max-width:78ch}
+.rd-page .rd-client13 .rd-gallery{max-width:920px;margin:auto}
+.rd-page .rd-flow12>.rd-work-tabs{margin-top:14px}
+.rd-page .rd-pitch12 .rd-copy13 p:first-child{font:500 19px/1.5 Georgia,serif}
