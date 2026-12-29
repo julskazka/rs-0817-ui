@@ -982,9 +982,18 @@ function architect11(page,r){
  const source=current('sk-loons-2');if(source)assets8(page,source,{where:x=>x.i===66,label:'Продажи · встреча с расшифровкой'})
 }
 
+function profileSwitch(r,key){
+ const two=wrap('duo');
+ for(const [v,t,caption] of [['','Я в работе','Опыт, услуги и портфолио'],['life','Личное','Чтение, семья и дневник']]){
+  const b=tile(t,caption,()=>entry(r,v),'portal',key===v?'Открыто':'Перейти');b.setAttribute('aria-pressed',String(key===v));ico(b,v?7:0);two.append(b)
+ }
+ 
+ return two
+}
 function workHome(r){
- head(r.title,r.notes,[btn('Личное →',()=>entry(r,'life')),btn('Добавить запись',()=>blockForm(r))],[[labels[r.type],()=>go(r.type)],['Я в работе']]);
+ head(r.title,r.notes,[btn('Добавить запись',()=>blockForm(r))],[[labels[r.type],()=>go(r.type)],['Я в работе']]);
  const page=wrap('page'),out=wrap('work-index');page.classList.add('rd-working');root.append(page);
+ page.append(profileSwitch(r,''));
  workReply(page,r);
  const library=wrap('work-sources'),search=query('Поиск по рабочим материалам',find);
  library.append(wrap('work-row',boxTitle('Мои материалы'),search),out);page.append(library);
@@ -1072,12 +1081,8 @@ function packView(r,key,group,raw){
 function profileHome(r,key){
  document.body.classList.remove('project-open');
  if(key!=='life')return workHome(r);
- const all=optionsOf(r),main=wrap('page'),two=wrap('duo'),out=wrap('shelves');
+ const all=optionsOf(r),main=wrap('page'),two=profileSwitch(r,key),out=wrap('shelves');
  head(r.title,'Личные записи',[btn('Редактировать',()=>recordForm(r,r.type)),btn('Добавить запись',()=>blockForm(r))],[[labels[r.type],()=>go(r.type)]]);
- for(const [v,t,caption] of [['','Я в работе','Опыт, услуги и портфолио'],['life','Личное','Чтение, семья и дневник']]){
-  const b=tile(t,caption,()=>entry(r,v),'portal',key===v?'Открыто':'Перейти');b.setAttribute('aria-pressed',String(key===v));ico(b,v?7:0);two.append(b)
- }
- 
  const groups=innerPersonal.filter(g=>all.includes(g)),buttons=wrap('tools');
  const find=q=>{
   out.replaceChildren();
