@@ -1852,10 +1852,15 @@ function desk(r,k,group){
   }
   if(active==='pick'&&!bank){
    const me=current('sk-me'),book=current('sk-cases');
-   out.append(boxTitle('Быстрый доступ'));const hero=wrap('picks');out.append(hero);
+   const home24=wrap('files24'),hero=wrap('picks');out.append(home24);home24.append(boxTitle('Быстрый доступ'),hero);
    function call(name,caption,fn,file){
-    const t=wrap('pick',small(caption),node('h3','',name)),row=wrap('tools',btn('Открыть',fn));
-    if(file)media(row,file,'Скачать '+extName(file));t.append(row);hero.append(t);return t
+    const open=btn('',fn),t=wrap('pick',open),row=wrap('tools');
+    const i=hero.children.length;
+    ico(t,[1,3,2,8,0,4,5][i]??i);
+    const arrow=node('span','rd-go24','↗');arrow.setAttribute('aria-hidden','true');
+    open.append(node('strong','',name),small(caption),arrow);
+    open.setAttribute('aria-label','Открыть · '+name);
+    if(file)media(row,file,'Скачать '+extName(file));t.append(row);hero.append(t);return row
    }
    if(book?.portfolio)call('Портфолио и кейсы','6 работ · 16 страниц',()=>entry(book),book.portfolio);
    if(me){
@@ -1868,7 +1873,7 @@ function desk(r,k,group){
    }
    if(skills.length)call('Скиллы','Все инструкции · '+skills.length,()=>goTo(tag('Навыки'))).append(bundle('Все скиллы · ZIP',skills,'skills.zip'));
    if(groups.includes('Прайсы'))call('Прайсы','Три предложения · полные и краткие',()=>goTo(tag('Прайсы')));
-   out.append(boxTitle('Все разделы'));index23(out,groups,all,g=>goTo(tag(g)));return
+   home24.append(boxTitle('Все разделы'));index23(home24,groups,all,g=>goTo(tag(g)));return
   }
   const g=groups.find(v=>tag(v)===active),rows=g?all.filter(x=>x.group===g):all;
   controls.append(boxTitle(g?taskGroup(g):'Весь каталог'),small('Материалов · '+rows.length));
