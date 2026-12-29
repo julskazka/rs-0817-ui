@@ -816,3 +816,23 @@ html.drawer-open body.preview-page #sidebar .brand{min-height:48px}
 .rd-page .rd-joint25 .rd-copy13{max-width:84ch;line-height:1.65}
 .rd-page .rd-joint25 .rd-copy13 p{white-space:pre-line}
 .rd-page .rd-joint25 .rd-check23{margin-bottom:15px}
+
+.rd-page .rd-joint25 .rd-duo26{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,335px),1fr));gap:16px}
+.rd-page .rd-side26{display:flex;flex-direction:column;gap:14px;padding:0 16px 16px;min-width:0;border:1px solid var(--pv-border);border-radius:13px;overflow:hidden;background:var(--pv-surface)}
+.rd-page .rd-side26>.rd-btn.bk-cover[data-art]{align-self:stretch;width:calc(100% + 32px);max-width:none;margin:0 -16px;min-height:186px;white-space:normal}
+.rd-page .rd-side26>.rd-btn.bk-cover[data-art]::before{background:linear-gradient(100deg,#102e2efa,#163536ee 60%,#152f31a8),var(--rd-art) right center/cover}
+.rd-page .rd-side26>.rd-btn:last-child{align-self:flex-start;margin-top:auto}
+.rd-page .rd-terms26{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;background:var(--pv-surface);border-radius:9px;overflow:hidden}
+.rd-page .rd-terms26 strong{background:var(--pv-soft);color:var(--pv-text);padding:11px}
+.rd-page .rd-terms26 strong:first-child{background:var(--pv-primary);color:var(--pv-primary-text)}
+.rd-page .rd-note26{margin:12px 0;padding:0 10px 0 15px;border-inline-start:2px solid var(--pv-border)}
+.rd-page .rd-side26 .rd-note26{margin:0}
+.rd-page .rd-note26 p,.rd-page .rd-time-row26 p{margin:4px 0}
+.rd-page .rd-time26{margin:14px 0}
+.rd-page .rd-time-row26{display:grid;grid-template-columns:minmax(104px,21%) 1fr;align-items:baseline;gap:14px;padding:9px 5px;border-bottom:1px solid var(--pv-border)}
+.rd-page .rd-time-row26 strong{color:var(--pv-text)}
+.rd-page .rd-photos26{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:14px}
+.rd-page .rd-photos26 img{width:100%;height:230px;object-fit:contain;display:block;background:var(--pv-soft);margin-bottom:8px}
+.rd-page .rd-photos26>.rd-caption{flex:1 1 210px;min-width:0}
+.rd-page .rd-detail26>.rd-btn{margin:6px}
+@media(max-width:520px){.rd-page .rd-time-row26{grid-template-columns:1fr;gap:2px}.rd-page .rd-side26>.rd-btn.bk-cover[data-art]{min-height:0}}

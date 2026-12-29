@@ -1706,6 +1706,82 @@ function portfolio(r,book){
  if(own)chapters11(p,r,'Тексты кейсов для отправки',book.blocks.slice(1).map(b=>[b.title,b.notes]));
  if(own)for(const b of r.blocks.filter(x=>x.group==='Портфолио'&&!x.ref&&!x.target))p.append(fold(b.title,h=>content(h,b,r)))
 }
+function joint26(host,r,s,part,draw,mode,copy,demoFiles){
+ const stage=wrap('detail26');host.append(stage);
+ function load(){
+  stage.replaceChildren(small('Открываю материалы…'));
+  readEdition('materials/pair26.json').then(d=>{
+   if(!stage.isConnected)return;
+   stage.replaceChildren();
+   const line=(label,body)=>wrap('note26',node('strong','',label),desc(body));
+   function terms(items){
+    const row=wrap('terms26');for(const t of items)row.append(node('strong','',t));return row
+   }
+   function timing(h,items){
+    const rail=wrap('time26');h.append(rail);
+    for(const [a,b]of items)rail.append(wrap('time-row26',node('strong','',a),desc(b)))
+   }
+   function doc(h){
+    const panes=[d.first,d.second,d.demo],names=d.sourceTitle,box=wrap('nested');
+    const originals=[s.files[2],s.files[3],s.files[0]];
+    function read(i){
+     const arr=panes[i],ranges=[
+      [[0,18,'Знакомство'],[18,34,'Предложение клиенту'],[34,52,'Состав работ и условия'],[52,68,'Обсуждение условий'],[68,79,'Варианты названия'],[79,90,'Вопросы']],
+      [[0,29,'Пример практики'],[29,39,'Результат и заявка'],[39,52,'Сроки и стоимость'],[52,67,'Оплата и передача']],
+      [[4,24,'Первый экран и выбор ситуации'],[24,33,'Интерактивные примеры'],[33,51,'Кейсы и выступления'],[51,69,'Об авторе и составе работ'],[69,78,'Условия оплаты'],[78,86,'План по дням'],[86,105,'Вопросы клиентов'],[105,113,'Запись']]
+     ][i],row=wrap('tools'),data=ranges.map(([from,to,t])=>[t,arr.slice(from,to).join('\n\n')]);
+     box.replaceChildren(row,small('Текст из HTML. Интерактивные элементы доступны в исходном файле.'));
+     media(row,originals[i],'Скачать HTML');landing(box,{id:'joint26-'+i,sections:data},r)
+    }
+    h.append(picker('Версия предложения',names.map((t,i)=>[String(i),t]),'2',v=>read(+v)),box);read(2)
+   }
+   if(mode===0){
+    const grid=wrap('duo26');stage.append(grid);
+    d.titles.forEach((t,i)=>{
+     const cover=tile(t,d.leads[i],()=>draw(i+1),'cover',i?'02   /   Предложение для пилота':'01   /   Условия демо');ico(cover,i?0:3);
+     grid.append(wrap('side26',cover,terms(i?d.netTerms:d.terms),line('Кто что берёт на себя',d.role[i]),line('Что согласовать',d.open[i]),btn(i?'Игры и программа →':'Состав работ и демо →',()=>draw(i+1))))
+    });
+    const finance=wrap('check23',node('strong','','Как обсуждали деньги'),desc(d.flagNote),desc(d.netMoney),btn('Сравнить условия',()=>draw(3)));stage.append(finance);
+    const all=d.titles.map((t,i)=>[t,d.leads[i],i?'Предложение для пилота':'Условия демо v6',(i?d.netTerms:d.terms).join(' · '),d.role[i],d.open[i]].join('\n\n')).join('\n\n')+'\n\n'+d.flagNote+'\n\n'+d.netMoney+'\n\n'+d.upsell+'\n\n'+d.pilot.map(a=>a.join('   ')).join('\n')+'\n\n'+s.link;
+    const note=small('');stage.append(wrap('tools',btn('Копировать общий итог',()=>copyWork(all,note)),btn('Скачать итог · TXT',()=>saveText(all,s.groups[2])),note));
+    stage.append(fold('Как я разделила два продукта',h=>copy(h,part('split').title,part('split').notes)));return
+   }
+   if(mode===1){
+    stage.append(terms(d.terms),boxTitle('Что получает эксперт'));
+    timing(stage,[61,63,65,67].map(i=>[d.demo[i],d.demo[i+1]]));
+    stage.append(boxTitle('План работы'),desc(d.demo[85]));
+    timing(stage,d.demo.slice(80,85).map(t=>{const n=t.indexOf('. ');return[t.slice(0,n),t.slice(n+2)]}));
+    stage.append(fold('Что входит в поддержку и что оплачивается отдельно',h=>copy(h,'Условия',d.demo.slice(86,105).join('\n\n'))),fold('Читать тексты всех трёх версий',doc));return
+   }
+   if(mode===2){
+    stage.append(terms(d.netTerms),wrap('check23',small('Критерий встречи · из предложения'),desc('«'+d.quote+'»')),boxTitle('Программа пилота'));
+    timing(stage,d.pilot);stage.append(link('Открыть рабочий план в Google Документах ↗',s.link),boxTitle('Четыре игры'));
+    const source=s.voices[1].body.split('Как я вижу нашу линейку')[0].split(/^\d+\. «[^»]+»\s*/gm).slice(1);
+    d.games.forEach(([title,aim,who],i)=>stage.append(fold(title+' · '+aim,h=>{h.append(small('Предложенные соведущие · '+who));copy(h,title,source[i])},i===0)));
+    stage.append(boxTitle('Моя роль на встречах'));
+    const wishes=s.voices[2].body.split('\n').slice(1).map(v=>v.split(': '));
+    for(const tag of [...new Set(wishes.map(v=>v[1]))])stage.append(line(tag,wishes.filter(v=>v[1]===tag).map(v=>v[0]).join(' · ')));
+    stage.append(line('Дополнительные услуги',d.upsell),line('Распределение денег',d.netMoney),fold('Как подготовить следующую встречу',h=>timing(h,d.steps)),fold('Структура рабочего плана · 28 вкладок',h=>rich(h,d.plan)));return
+   }
+   if(mode===3){
+    stage.append(boxTitle('Два платежа за разработку'),desc(d.demo[73]+' '+d.demo[74]),desc(d.demo[75]+' '+d.demo[76]),line('В более ранней версии',d.second[55]),line('Отдельно · флагман',d.flagNote),link('Открыть страницу флагмана ↗',d.flag),line('Отдельно · встречи',d.netMoney),boxTitle('Сравнение с прайсами'));return
+   }
+   if(mode===4){
+    stage.append(fold('Семь вопросов из исходного предложения',h=>{d.first.slice(82,89).forEach(t=>h.append(desc(t)))},true));return
+   }
+   doc(stage);
+   stage.append(boxTitle('Два изображения из последних правок'));
+   const grid=wrap('photos26');stage.append(grid);
+   d.images.forEach((img,i)=>{
+    const image=node('img');image.src='data:image/webp;base64,'+img;image.alt='Вложение '+(i+1);image.loading='lazy';
+    const a=node('a','rd-btn','Скачать WEBP');a.href=image.src;a.download='image-'+(i+1)+'.webp';grid.append(wrap('caption',image,a))
+   });
+   stage.append(link('План встреч · Google Документ ↗',s.link),link('Флагман · страница предложения ↗',d.flag))
+  }).catch(()=>stage.replaceChildren(btn('Загрузить материалы ещё раз',load)))
+ }
+ load()
+}
+
 function partner(r,p,raw){
  const s=r.partnership,me=current('sk-me')||r,part=id=>targetBlock(r,'sk-me-x-'+id);
  const split=part('split'),demo=part('demo'),meet=part('meeting'),roles=part('roles'),money=part('money');
@@ -1717,7 +1793,7 @@ function partner(r,p,raw){
  }
  function demoFiles(h){
   const row=wrap('tools');h.append(row);media(row,s.files[0],'Скачать демо · HTML · версия 6');
-  row.append(link('Структура проекта · Google Документ ↗',s.link))
+  row.append(btn('Читать версии и открыть файлы',()=>draw(5)))
  }
  function original(h,i,title){
   const slot=wrap('joint-letter');h.append(slot);
@@ -1734,27 +1810,15 @@ function partner(r,p,raw){
  function draw(i){
   Array.from(tabs.children).forEach((x,k)=>x.setAttribute('aria-pressed',String(i===k)));
   page.replaceChildren();
-  if(i===0){
-   const grid=wrap('covers');page.append(grid);
-   const parts=split.notes.split(/\n\n+/);
-   [demo,meet].forEach((b,j)=>{
-    const card=tile(names[j+1],b.notes.split(/\n\n+/)[0],()=>draw(j+1),'cover',j?'02 · Встречи':'01 · Тест-драйв');ico(card,j?0:3);grid.append(card)
-   });
-   page.append(boxTitle('Как разделили работу'));
-   rich(page,roles.notes.split('\n\n')[0]);
-   page.append(wrap('check23',node('strong','','Что ещё согласовать'),desc(parts.slice(1).join('\n\n')),desc(money.notes.split('\n\n').pop()),btn('Открыть расчёты',()=>draw(3))));
-   demoFiles(page);
-   const all=[split,demo,meet,roles,money].map(b=>b.title+'\n\n'+asPlain(clean(b.notes))).join('\n\n\n');
-   const notice=small('');page.append(wrap('tools',btn('Копировать общий итог',()=>copyWork(all,notice)),btn('Скачать итог · TXT',()=>saveText(all,s.groups[2])),notice));
-   page.append(fold('Как я разделила два продукта',h=>copy(h,split.title,split.notes)));return
-  }
+  const insert=()=>joint26(page,r,s,part,draw,i,copy,demoFiles);
+  if(i===0){insert();return}
   if(i===1){
-   page.append(boxTitle(demo.title));demoFiles(page);copy(page,demo.title,demo.notes);
+   page.append(boxTitle(demo.title));demoFiles(page);insert();page.append(fold('Как устроена демонстрация',h=>copy(h,demo.title,demo.notes)));
    for(const [t,v]of demo.sections||[])page.append(fold(clean(t),h=>copy(h,t,v)));
    const source=targetBlock(r,'sk-combo-desk5');if(source)page.append(btn('Разбор демонстрации · '+source.sections.length+' пунктов',()=>gotoBlock(r,source)));return
   }
   if(i===2){
-   page.append(boxTitle(meet.title));copy(page,meet.title,meet.notes);
+   page.append(boxTitle(meet.title));insert();page.append(boxTitle('Исходные формулировки'));
    const bar=wrap('life-tabs'),body=wrap('nested');page.append(bar,body);
    const items=['Предложение Ани','Вопрос Ани','Мой ответ'];
    function switchText(j){
@@ -1766,7 +1830,7 @@ function partner(r,p,raw){
   }
   if(i===3){
    page.append(boxTitle(money.title),wrap('check23',node('strong','','Варианты для обсуждения'),desc('Разделение дохода пока не подтверждено.')));
-   const chunks=money.notes.split('\n\n');rich(page,chunks[1]);rich(page,chunks.slice(2).join('\n\n'));
+   insert();const chunks=money.notes.split('\n\n');rich(page,chunks[1]);rich(page,chunks.slice(2).join('\n\n'));
    page.append(fold('Первоначальный расчёт',h=>rich(h,chunks[0])));
    workPart(page,me,page,money.notes,{title:money.title});
    page.append(boxTitle(roles.title));copy(page,roles.title,roles.notes);
@@ -1774,7 +1838,7 @@ function partner(r,p,raw){
   }
   if(i===4){
    page.append(boxTitle('Ответ Ане'),small('Черновик для редактирования · отправка не подтверждена'));
-   loadWork11(page,(h,d)=>{
+   insert();loadWork11(page,(h,d)=>{
     const answer=clean(d.partner[3][1]).replace(/^Можно копировать и отправлять\.\s*/,'');
     const pieces=answer.split(/(?=^\*\*\d+\.\s)/gm);
     const bar=wrap('tools'),body=wrap('nested');h.append(bar,body);
@@ -1785,7 +1849,7 @@ function partner(r,p,raw){
     chapters11(h,me,'Разбор предложения · рабочие заметки',d.partner.filter((_,j)=>j!==3))
    });return
   }
-  page.append(boxTitle('Файлы и переписка'));demoFiles(page);
+  page.append(boxTitle('Файлы и переписка'));insert();
   const docs=wrap('nested');page.append(docs);
   for(const x of r.blocks.filter(b=>b.group===s.groups[0]))docs.append(fold(x.title,h=>content(h,x,r)));
   media(docs,s.files[1],'Скачать разговор · MD');

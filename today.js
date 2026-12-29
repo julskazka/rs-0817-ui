@@ -100,7 +100,7 @@
  for(const x of meta)x.textContent='Открыть';
  window.homeHistory=()=>location.assign(url('projects'));
  if(!window.SkazkaData?.hasKey())notice('Библиотека не подключена');
- else draw().catch(()=>notice('Не удалось загрузить записи'));
+ else draw().catch(e=>notice(e.message||'Не удалось загрузить записи'));
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 })();
 

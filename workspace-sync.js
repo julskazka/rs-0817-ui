@@ -17,12 +17,29 @@ window.SkazkaSync=(()=>{
  migrate();
  const reader=()=>get(sessionStorage,key)||get(localStorage,key)||sessionFallback;
  const writer=reader;
- function rememberAccess(t,{remember=true}={}){if(!t)throw Error('Ключ не введён.');sessionFallback=t;
+ const cacheName='skazka.private.tab26';
+ async function tabPack(text,token=reader()){
+  if(!token||!globalThis.crypto?.subtle)return null;
+  try{
+   const enc=new TextEncoder(),sub=crypto.subtle;
+   const k=await sub.importKey('raw',await sub.digest('SHA-256',enc.encode('skazka/tab26/'+token)),'AES-GCM',false,['encrypt','decrypt']);
+   if(text===undefined){
+    const raw=Uint8Array.from(atob(sessionStorage.getItem(cacheName)||''),v=>v.charCodeAt(0));
+    if(raw.length<29)return null;
+    const value=await sub.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},k,raw.subarray(12));
+    return reader()===token?JSON.parse(new TextDecoder().decode(value)):null
+   }
+   const iv=crypto.getRandomValues(new Uint8Array(12)),bytes=new Uint8Array(await sub.encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(text))));
+   let bin=String.fromCharCode(...iv);for(let i=0;i<bytes.length;i+=16384)bin+=String.fromCharCode(...bytes.subarray(i,i+16384));
+   if(token===reader())set(sessionStorage,cacheName,btoa(bin))
+  }catch{return null}
+ }
+ function rememberAccess(t,{remember=true}={}){if(!t)throw Error('Ключ не введён.');if(reader()!==t)set(sessionStorage,cacheName,'');sessionFallback=t;
   const ok=remember?set(localStorage,key,t):set(sessionStorage,key,t);
   if(ok){set(remember?sessionStorage:localStorage,key,'');for(const k of legacyKeys){set(localStorage,k,'');set(sessionStorage,k,'')}sessionFallback=''}
   return ok
  }
- function forgetAll(){sessionFallback='';for(const k of [key,...legacyKeys]){set(sessionStorage,k,'');set(localStorage,k,'')}}
+ function forgetAll(){set(sessionStorage,cacheName,'');sessionFallback='';for(const k of [key,...legacyKeys]){set(sessionStorage,k,'');set(localStorage,k,'')}}
  function isRemembered(){const t=reader();return !!t&&get(localStorage,key)===t}
  function rememberCurrent(){const t=reader();return !!t&&rememberAccess(t,{remember:true})}
  const validPath=p=>typeof p==='string'&&/^(?:index|projects|clients|cases|education|solutions|important-files|profile|inbox|archive|ideas|work-journal|tasks|materials|grimoire)\/[a-zA-Z0-9_/-]+\.(?:json|txt|md)$/.test(p)&&!p.includes('..')&&!p.includes('//');
@@ -31,9 +48,14 @@ window.SkazkaSync=(()=>{
  function path(p){if(!validPath(p))throw Error('Недопустимый путь записи');return p.split('/').map(encodeURIComponent).join('/')}
  async function req(endpoint,{method='GET',body,token=reader(),raw=false,binary=false}={}){
   if(!token)throw Error('Подключите ключ GitHub.');
-  const res=await fetch(api+endpoint,{method,headers:{Authorization:'Bearer '+token,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
+  const ctrl=method==='GET'&&!binary?new AbortController():null;
+  const timer=ctrl?setTimeout(()=>ctrl.abort(),25000):null;
+  try{
+  const res=await fetch(api+endpoint,{signal:ctrl?.signal,method,headers:{Authorization:'Bearer '+token,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
   if(!res.ok){const explanation=res.status===401?' — ключ недействителен или срок действия истёк.':res.status===403?' — GitHub отклонил запрос. Если чтение доступно, менять ключ не требуется; проверьте право Contents: Read and write и ограничения репозитория.':res.status===409||res.status===422?' — конфликт записи, изменения не перезаписаны.':'';const e=Error('GitHub: '+res.status+explanation);e.status=res.status;throw e}
-  return binary?res.arrayBuffer():raw?res.text():res.json();
+  return await (binary?res.arrayBuffer():raw?res.text():res.json());
+  }catch(e){if(ctrl?.signal.aborted)throw Error('GitHub не ответил за 25 секунд. Повторите загрузку.');throw e}
+  finally{if(timer)clearTimeout(timer)}
  }
  async function verify(token){const r=await req('',{token});if(r.full_name!==repo||r.private!==true)throw Error('Ожидался закрытый rs-0817-data.');return r}
  function connect({replace=false}={}){
@@ -104,5 +126,5 @@ window.SkazkaSync=(()=>{
   if(typeof path!=='string'||!/^(projects|profile|solutions|cases|materials|education|important-files)\//.test(path)||/[\\?#%\x00-\x1f]/.test(path)||path.split('/').some(s=>!s||s==='.'||s==='..'))throw Error('Недопустимый путь');
   return req('/contents/'+path.split('/').map(encodeURIComponent).join('/')+'?ref=main',{raw:true,binary:true})
  }
- return Object.freeze({fileIndex:()=>req('/git/trees/main?recursive=1'),readAsset,hasWriter:()=>!!writer(),hasReader:()=>!!reader(),connect,disconnect,verify,rememberAccess,rememberCurrent,isRemembered,forgetAll,readText,read,saveWorkspace,saveGrimoire,equal,clone,backup,id});
+ return Object.freeze({tabSession:()=>{const token=reader();return {current:()=>!!token&&token===reader(),read:()=>tabPack(undefined,token),save:v=>tabPack(v,token),exists:()=>!!get(sessionStorage,cacheName)}},rootIndex:()=>req('/git/trees/main'),fileIndex:()=>req('/git/trees/main?recursive=1'),readAsset,hasWriter:()=>!!writer(),hasReader:()=>!!reader(),connect,disconnect,verify,rememberAccess,rememberCurrent,isRemembered,forgetAll,readText,read,saveWorkspace,saveGrimoire,equal,clone,backup,id});
 })();

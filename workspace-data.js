@@ -23,35 +23,54 @@ function installBoards(payload){
  }
  return payload
 }
- async function load(){
-   const api=window.SkazkaSync;
-   if(!api.fileIndex||!window.fflate)return fullLoad();
-   let paths,stored;
-   try{
-     const [tree,pack]=await Promise.all([api.fileIndex(),api.read('index/quick5.json')]);
-     if(tree.truncated||pack.v!==1)throw Error('Неполная опись');
-     paths=new Map(tree.tree.filter(x=>x.type==='blob').map(x=>[x.path,x.sha]));
-     const encoded=atob(pack.data),zip=Uint8Array.from(encoded,x=>x.charCodeAt(0));
-     const rows=JSON.parse(new TextDecoder().decode(window.fflate.gunzipSync(zip)));
-     stored=new Map(rows.map(([path,sha,value])=>[path,{sha,value}]));
-     if(pack.indexCache?.sha===paths.get('index/workspace.json'))stored.set('index/workspace.json',pack.indexCache);
-   }catch{return fullLoad()}
-   const one=async path=>{
-     if(!allowed(path))throw Error('Путь вне библиотеки');
-     const found=stored.get(path);
-     if(found&&found.sha&&found.sha===paths.get(path))return found.value;
-     return json(path)
-   };
-   const ix=await one('index/workspace.json');
-   if(ix.schemaVersion!==1||!Array.isArray(ix.records)||!Array.isArray(ix.clients))return fullLoad();
-   const readList=arr=>Promise.all(arr.map(async item=>{
-     const x=await one(item.path);
-     if(x.id!==item.id||typeof x.title!=='string'||(item.type&&x.type!==item.type))throw Error('Проверьте запись '+item.id);
-     return x
-   }));
-   const [clients,records]=await Promise.all([readList(ix.clients),readList(ix.records)]);
-   if(records.some(x=>x.type==='projects'&&x.client&&!clients.some(c=>c.id===x.client)))throw Error('Не найден заказчик');
-   return installBoards({index:ix,clients,records})
+ async function load(progress=()=>{}){
+  const api=window.SkazkaSync;
+  if(!api.fileIndex||!window.fflate)return fullLoad();
+  const session=api.tabSession?.(),key='index/quick5.json',ixPath='index/workspace.json';
+  const decode=pack=>{
+   if(pack?.v!==1)throw Error('Проверьте версию базы.');
+   const zip=Uint8Array.from(atob(pack.data),x=>x.charCodeAt(0));
+   const rows=JSON.parse(new TextDecoder().decode(window.fflate.gunzipSync(zip)));
+   return new Map(rows.map(([p,sha,value])=>[p,{sha,value}]))
+  };
+  const fetchPack=async()=>{try{return await api.read(key)}catch(e){if(e.status===404||e instanceof SyntaxError)return null;throw e}};
+  let saved=null,tree,pack,fast=false;
+  if(session?.exists()){
+   progress('Проверяю обновления на GitHub…');
+   const [root,local]=await Promise.all([api.rootIndex(),session.read()]);
+   saved=local;
+   if(saved?.root&&root.sha===saved.root){pack=saved.pack;fast=true}
+  }
+  if(!fast){
+   progress('Загружаю библиотеку с GitHub…');
+   if(saved){tree=await api.fileIndex();pack=saved.blob&&tree.tree.some(x=>x.path===key&&x.sha===saved.blob)?saved.pack:await fetchPack()}
+   else [tree,pack]=await Promise.all([api.fileIndex(),fetchPack()]);
+   if(tree.truncated||!pack)return fullLoad()
+  }
+  let stored;
+  try{stored=decode(pack)}catch{return fullLoad()}
+  const paths=fast?null:new Map(tree.tree.filter(x=>x.type==='blob').map(x=>[x.path,x.sha]));
+  const changed={},cached=saved?.changed||{};
+  async function one(path){
+   if(!allowed(path))throw Error('Путь вне библиотеки');
+   if(fast)return (cached[path]||stored.get(path)).value;
+   const sha=paths.get(path),row=stored.get(path);
+   if(sha&&row?.sha===sha)return row.value;
+   const value=sha&&cached[path]?.sha===sha?cached[path].value:await api.read(path);
+   changed[path]={sha,value};return value
+  }
+  const ix=await one(ixPath);
+  if(ix.schemaVersion!==1||!Array.isArray(ix.records)||!Array.isArray(ix.clients))return fullLoad();
+  const readList=arr=>Promise.all(arr.map(async item=>{
+   const x=await one(item.path);
+   if(x.id!==item.id||typeof x.title!=='string'||(item.type&&x.type!==item.type))throw Error('Проверьте запись '+item.id);
+   return x
+  }));
+  const [clients,records]=await Promise.all([readList(ix.clients),readList(ix.records)]);
+  if(records.some(x=>x.type==='projects'&&x.client&&!clients.some(c=>c.id===x.client)))throw Error('Не найден заказчик');
+  if(session&&!session.current())throw Error('Доступ изменился. Повторите вход.');
+  if(!fast&&tree.sha&&session)session.save({root:tree.sha,blob:paths.get(key),pack,changed});
+  return installBoards({index:ix,clients,records})
  }
  return Object.freeze({hasKey,index,load,readText});
 })();
