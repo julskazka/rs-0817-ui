@@ -325,6 +325,67 @@ function depot8(r){
  if(r.type==='projects')page.prepend(tabsFor(r,'library'));
  assets8(page,r,{global:r.id==='sk-files',where:r.id==='sk-me'?v=>!v.personal&&v.k==='Фото и макеты':null})
 }
+function planner21(host,r,b,travel,notes,checked){
+ const view=wrap('plan21'),files=wrap('tools');host.append(node('h3','',b.title),view,files);
+ if(b.file)media(files,b.file,travel?'Путеводитель с картой · PDF':'Праздничный планер · PDF');
+ if(notes?.sources?.length)files.append(fold('Вложения · '+notes.sources.length,h=>originals(h,{sources:notes.sources,quotes:[]},'')));
+ host.append(fold('Полный исходный текст',h=>content(h,b,r)));
+ const load=()=>{view.replaceChildren(small('Загружаю план…'));readEdition('materials/family21.json').then(d=>{if(view.isConnected)renderPlan(d)}).catch(()=>view.replaceChildren(btn('Повторить загрузку плана',load)))};
+ function renderPlan(d){
+  const t=d.trip,bar=wrap('work-tabs'),out=wrap('pages21'),heading=wrap('facts21');
+  const labels=travel?['Маршрут','Электрички','Адреса','Пешком']:['Меню','Покупки','Подготовка','Рецепты'];
+  for(const text of travel?[t.date,t.who]:d.info.slice(0,3))heading.append(node('strong','',text));
+  view.replaceChildren(heading,small(travel?'Расписание на дату поездки. Карта и QR-коды есть в PDF.':'Бюджет по ценам из планера.'),bar,out);
+  const title=x=>node('h4','',x),para=x=>node('p','',x);
+  function list(items,ordered=false){const ul=node(ordered?'ol':'ul');items.forEach(x=>ul.append(node('li','',x)));return ul}
+  function line(time,name,text){out.append(wrap('line21',node('strong','',time),wrap('step21',node('strong','',name),para(text))))}
+  function tileList(rows){const grid=wrap('grid21');out.append(grid);for(const [label,...items] of rows)grid.append(wrap('card21',title(label),...items.map(para)))}
+  function read(i,choice){
+   if(i===3&&choice!=null)recipe=choice;
+   Array.from(bar.children).forEach((tab,j)=>tab.setAttribute('aria-pressed',String(i===j)));out.replaceChildren();
+   if(travel){
+    if(i===0){
+     out.append(title('До первой экскурсии'));
+     t.trains.forEach(([train,arrival,how],n)=>out.append(btn(train+' → '+arrival.split(' ')[0],()=>read(1,n))));
+     out.append(title('Общий маршрут'));t.times.forEach(v=>line(...v));out.append(para(t.extra),title('Обратно'),para(t.back.join(' · ')),fold('Что проверить перед выходом',h=>h.append(list(t.check))))
+    }else if(i===1){out.append(title('Туда'));tileList(choice===1?t.trains.slice().reverse():t.trains);out.append(title('Обратно'));line(...t.back);out.append(para(t.check[3]))}
+    else if(i===2){tileList(t.places);out.append(title('Что проверить перед выходом'),list(t.check))}
+    else{out.append(title('Время в пути'),list(t.walk),title('Как пройти'));tileList(t.nav.flatMap((x,k)=>k%2?[]:[[x,t.nav[k+1]]]));out.append(...t.foot.map(para))}
+   }else if(i===0){
+    out.append(para(d.info[3]));const grid=wrap('grid21');out.append(grid);
+    const ids=[[6,5,3,4,7],[0,1,2],[9,10,11,12],[8,8,8,8]];
+    d.menu.forEach(([name,...items],g)=>{const card=wrap('card21',title(name));grid.append(card);
+     items.forEach((v,k)=>card.append(btn(v+' ↗',()=>read(3,ids[g][k]))))})
+   }else if(i===1){
+    const count=small(''),items=d.shop.flatMap(x=>x[2]),update=()=>count.textContent='Отмечено '+checked.size+' из '+items.length;
+    out.append(count);update();let index=0;
+    for(const [group,sum,rows]of d.shop){
+     out.append(wrap('cost21',node('strong','',group),node('strong','',sum)));
+     for(const [name,q,unit,total]of rows){
+      const id=index++,check=node('input'),row=node('label','rd-item21');check.type='checkbox';check.checked=checked.has(id);
+      check.onchange=()=>{if(check.checked)checked.add(id);else checked.delete(id);update()};
+      row.append(check,wrap('product21',node('span','',name),small(q+' · цена за ед. '+unit.replace('/кг','')+' ₽'+(unit.includes('/')?'/кг':''))),node('strong','',total+' ₽'));out.append(row)
+     }
+    }
+    out.append(para(d.info[4]),para(d.info[5]));workPart(out,r,out,items.map(([name,q,,total])=>name+' · '+q+' · '+total+' ₽').join('\n'),{title:labels[i]})
+   }else if(i===2){
+    line(...d.prep[0]);out.append(title('31 декабря'));d.prep.slice(1).forEach(v=>line(...v))
+   }else{
+    const result=wrap('dish21'),select=picker('Выбрать рецепт',d.recipes.map((x,j)=>[String(j),(j+1)+'. '+x.title]),String(recipe),v=>dish(+v));
+    out.append(select,result);
+    function dish(j){
+     recipe=j;select.value=String(j);
+     const x=d.recipes[j];result.replaceChildren(title(x.title),small(x.meta),wrap('grid21',wrap('card21',title('Ингредиенты'),list(x.list)),wrap('card21',title('Приготовление'),list(x.steps,true))));
+     if(x.tip)result.append(para(x.tip));
+     workPart(result,r,result,[x.title,x.meta,...x.list,...x.steps.map((v,k)=>(k+1)+'. '+v),x.tip].join('\n'),{title:x.title})
+    }dish(recipe)
+   }
+  }
+  let recipe=0;
+  labels.forEach((v,i)=>bar.append(btn(v,()=>read(i))));read(0)
+ }
+ load()
+}
 function familyShelf8(host,r,chosen,blocks){
  const notes=r.notebooks?.[chosen]||[];
  const docs=(h,i,seen=[])=>{
@@ -335,7 +396,7 @@ function familyShelf8(host,r,chosen,blocks){
  };
  if(chosen==='Семья'){
   const shelf=current('sk-mari'),main=targetBlock(r,'sk-me-29'),sheet=targetBlock(r,'sk-me-mari-sheet');
-  const tabs=wrap('family20'),panel=wrap('family-pane20');
+  const tabs=wrap('family20'),panel=wrap('family-pane20'),checked=new Set();
   const name=main?.title.split(' · ')[0].replace(/^Библиотека /,'')||'Детское';
   const groups=[[name,'Библиотека и творчество',3],['Поездки','Маршруты и фотографии',8],['Новый год','Меню, покупки и рецепты',1]];
   host.append(tabs,panel);
@@ -356,12 +417,11 @@ function familyShelf8(host,r,chosen,blocks){
     const diary=sheet&&resolve(sheet);
     if(diary?.link)add('Дневник чтения',h=>h.append(link(diary.title,diary.link)));
     if(shelf?.authorNote)add('Мини-рассказы '+name+' и страницы с правками',h=>{quoted(h,shelf.authorNote);assets8(h,shelf)});
-    for(const k of [2,3])if(notes[k])add(notes[k].title,h=>docs(h,k));
+    for(const k of [2])if(notes[k])add(notes[k].title,h=>docs(h,k));
     for(const b of blocks.filter(x=>!['sk-me-53','sk-me-57',main?.id,sheet?.id].includes(x.id)))add(b.title,h=>content(h,b,r));
    }else{
     const b=targetBlock(r,n===1?'sk-me-53':'sk-me-57');
-    if(b){panel.append(node('h3','',b.title));content(panel,b,r)}
-    docs(panel,n-1,[b?.file])
+    if(b)planner21(panel,r,b,n===1,notes[n-1],checked)
    }
   }
   groups.forEach(([title,caption,art],n)=>{
@@ -1419,7 +1479,7 @@ function voiceList(host,entries,initial=''){
  host.append(wrap('tools',search,count),dest);search.oninput=draw;draw()
 }
 function notebooks(host,r,group,q=''){
- const sets=r.notebooks?.[group]||[];
+ const sets=(r.notebooks?.[group]||[]).filter(x=>group!=='Семья'||x.title!=='Словарь сказок');
  if(!sets.length)return;
  const all=sets.filter(x=>!q||matches([x.title,x.transcript?.flat().join(' '),x.materials?.flat().join(' '),x.sources?.map(f=>f.name).join(' ')].join(' '),q)||x.quotes.some(e=>matches(e.date+' '+e.body,q)));
  if(!all.length)return;
