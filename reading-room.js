@@ -222,9 +222,9 @@ function workspaceView(r,key){
  if(r.routes?.length)article.append(tile(r.desk?.boardTitle||'Путь по этапам',r.routes.map(x=>x.title).join(' · '),()=>entry(r,'path'),'topic'));
  const areas=groups.filter(g=>!['Главное','Обзор'].includes(g));
  if(areas.length){article.append(boxTitle('Все темы'));groupList(article,r,areas)}
- const linked=current('sk-cases')?.blocks.find(b=>b.target===r.id);
+ const linked=example;
  if(linked?.funnels)showFunnel(article,linked);
- if(linked)article.append(tile('Кейс · '+linked.title,'Посмотреть цифры и слайды',()=>gotoBlock(current('sk-cases'),linked)));
+ if(linked?.gallery?.length){const screens=fold('Экраны проекта · '+linked.gallery.length,h=>gallery(h,linked));article.append(screens)}
  article.append(wrap('tools',btn('Все материалы',()=>entry(r,'library')),btn('Вложения',()=>entry(r,'zip')),btn('Переписки',()=>entry(r,'dialogs'))));
 
 }
@@ -495,12 +495,15 @@ function media(host,file,label){
    const url=URL.createObjectURL(blob),link=node('a','rd-btn','Скачать оригинал');link.href=url;link.download=file.name;
    result.append(link);if(!imageFile(file))link.click();get.hidden=true;status.textContent=file.name;
    if(imageFile(file)){
-    const view=node('img');view.title=file.name;view.alt=file.name;view.src=url;result.append(view)
+    const view=node('img');view.title=file.name;view.alt=file.name;view.src=url;
+    const zoom=btn('Увеличить',()=>{zoom.textContent=result.classList.toggle('full-image')?'Уменьшить':'Увеличить'});
+    result.append(zoom,view)
    }
    const watch=new MutationObserver(()=>{if(!host.isConnected){URL.revokeObjectURL(url);watch.disconnect()}});watch.observe(root,{childList:true,subtree:true})
   }catch{get.disabled=false;status.textContent='Не удалось открыть файл. Проверьте доступ и повторите.'}
  });
- host.append(wrap('tools',get,status),result)
+ host.append(wrap('tools',get,status),result);
+ if(imageFile(file)&&file.size<=300000&&state.chapter?.startsWith('read-'))queueMicrotask(()=>{if(get.isConnected&&!get.disabled)get.click()})
 }
 let sourceFile=null,cache=null,archivePromise;
 function catalog(){
@@ -1080,7 +1083,7 @@ function room(r){
    sourceChooser(article);return
   }
   const chosen=groups.find(g=>gkey(g)===key);
-  const blocks=r.blocks.filter(x=>{const b=resolve(x);if(searching&&r.id==='sk-me'&&personal!==privateGroup(x.group))return false;return searching?matches([x.group,b.title,b.notes,b.sections?.flat().join(' '),b.pages?.map(p=>p.text).join(' '),b.file?.name].join(' '),v):chosen?(x.group||'Заметки')===chosen:true});
+  const blocks=r.blocks.filter(x=>{const b=resolve(x);if(searching&&r.id==='sk-me'&&personal!==privateGroup(x.group))return false;return searching?matches([x.group,b.title,b.notes,b.sections?.flat().join(' '),b.pages?.map(p=>p.text).join(' '),b.file?.name,...(b.formats||[]).map(f=>f.name)].join(' '),v):chosen?(x.group||'Заметки')===chosen:true});
   const first=r.blocks[0];
   if(!searching&&!chosen&&first){
    if(r.routes?.length)routeMap(article,r);
@@ -1199,7 +1202,7 @@ globalSearch=function(initial=''){
   for(const r of records.filter(enabled).sort((a,b)=>Number(norm(b.title).includes(norm(q)))-Number(norm(a.title).includes(norm(q))))){
    if(count>=12)break;
    for(const b of r.blocks||[]){
-    if(b.ref||b.access==='owner'||r.id==='sk-me'&&privateGroup(b.group)||r.id==='sk-mari'||!matches([r.title,b.group,b.title,b.notes,b.sections?.flat().join(' '),b.pages?.map(x=>x.text).join(' ')].join(' '),q))continue;
+    if(b.ref||b.access==='owner'||r.id==='sk-me'&&privateGroup(b.group)||r.id==='sk-mari'||!matches([r.title,b.group,b.title,b.notes,b.sections?.flat().join(' '),b.pages?.map(x=>x.text).join(' '),b.file?.name,...(b.formats||[]).map(f=>f.name)].join(' '),q))continue;
     const hit=btn(r.title+' · '+b.title,()=>{
      close();if(b.group==='Прайсы')openGroup(r,b.group);else gotoBlock(r,b)
     });hit.classList.add('rd-hit');hit.append(small([b.group,b.badge,b.caption].filter(Boolean).join(' · ')));dest.prepend(hit);
