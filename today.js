@@ -20,7 +20,7 @@
  const dateLabel=d=>date(d)?new Date(date(d)).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}):'';
  const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
  async function draw(){
-  const {records,index}=await window.SkazkaData.load(),live=records.filter(x=>!x.archived),projects=live.filter(r=>r.type==='projects');
+  const {records,index}=await window.SkazkaData.load(),live=records.filter(x=>!x.archived&&!x.resourceOnly),projects=live.filter(r=>r.type==='projects');
   const name=r=>index.readingGuide?.[r.id]?.original===r.title?index.readingGuide[r.id].title:r.title;
   const tasks=projects.flatMap(r=>(r.space?.tasks||[]).filter(t=>!t.archived&&t.status!=='Отложено').map(t=>({r,title:t.title,due:t.due,status:t.status,done:t.status==='Готово',href:url('projects',r,'tasks',t.id)})));
   for(const x of live.filter(x=>x.type==='tasks'))tasks.push({r:x,title:x.title,done:x.status==='Готово'||x.details?.done,status:x.status,due:x.due||x.details?.dueDate,href:url('tasks',x)});
